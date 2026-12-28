@@ -52,7 +52,12 @@
         lastClipboardSignature: "",
         seenClipboardUrls: new Set(),
         localOsClipboardSupported: null,
-        lastStagedCount: 0
+        lastStagedCount: 0,
+        updateStatus: null,
+        updateInstallStatus: null,
+        updateInstallTimer: null,
+        updateAwaitingRestart: false,
+        updateRestartTargetVer: ""
     };
 
     /* =========================================================================
@@ -385,6 +390,7 @@
             loadAnalyzedClipboardUrls();
             initAdjustableTables();
             applyClipboardMonitorState(Boolean(userObj.clipboard_monitor), Boolean(userObj.clipboard_autostart), false);
+            syncFooterVersionControl(Boolean(userObj.is_admin));
 
             const initialView = PATH_TO_VIEW[window.location.pathname] || "home";
             switchView(initialView, false);
@@ -393,6 +399,11 @@
             window.TL.seenClipboardUrls = new Set();
             window.TL.lastClipboardSignature = "";
             window.TL.clipboardBusy = false;
+            window.TL.updateStatus = null;
+            window.TL.updateInstallStatus = null;
+            stopUpdateInstallPoller();
+            syncFooterVersionControl(false);
+            closeUpdateModal();
             closeUserMenu();
             stopAdaptivePoller();
             stopClipboardTimer();
@@ -490,6 +501,7 @@
             closeCaptchaSolveModal();
             closeTemplateBuilderModal();
             closeLgRulesModal();
+            closeUpdateModal();
         }
     });
 
@@ -628,6 +640,9 @@
             if (data.crawl_status) renderLgCrawlStatus(data.crawl_status);
 
             if (data.users_filter_list) populateAdminFilterDropdown(data.users_filter_list);
+            if (window.TL.user && window.TL.user.is_admin && data.update_status) {
+                renderUpdateStatus(data.update_status);
+            }
 
             // Detect packages that just completed & vanished from Downloads -> toast + refresh vault if open
             const currentIds = new Set((data.packages || []).map((p) => p.id));
@@ -5091,7 +5106,12 @@
             document.getElementById("sysAutoRotate").checked = sys.tor_auto_rotate_on_ratelimit !== false;
             document.getElementById("sysAllowLan").checked = sys.allow_lan_direct_transfer !== false;
             document.getElementById("sysClearnetOverride").checked = Boolean(sys.tor_admin_clearnet_override);
+            const updEn = document.getElementById("sysUpdateCheckEnabled");
+            if (updEn) updEn.checked = sys.update_check_enabled !== false;
+            const updPre = document.getElementById("sysUpdatePrereleases");
+            if (updPre) updPre.checked = Boolean(sys.update_check_include_prereleases);
             updateSettingsTorBadge();
+            if (window.TL.updateStatus) renderUpdateStatus(window.TL.updateStatus);
             await loadAdminUsers();
             await loadTlsSettings();
         }
@@ -5490,6 +5510,10 @@
             allow_lan_direct_transfer: document.getElementById("sysAllowLan").checked,
             tor_admin_clearnet_override: document.getElementById("sysClearnetOverride").checked
         };
+        const updEn = document.getElementById("sysUpdateCheckEnabled");
+        if (updEn) payload.update_check_enabled = updEn.checked;
+        const updPre = document.getElementById("sysUpdatePrereleases");
+        if (updPre) payload.update_check_include_prereleases = updPre.checked;
         const ctrlPw = document.getElementById("sysTorCtrlPass").value;
         if (ctrlPw) payload.tor_control_password = ctrlPw;
 
@@ -8256,6 +8280,526 @@
             }
         });
     }
+
+    /* =========================================================================
+       GITHUB RELEASE UPDATE CHECKER & LIVE INSTALLER (ADMIN ONLY)
+       ========================================================================= */
+    function isSafeGitHubHref(url) {
+        const raw = String(url || "").trim();
+        return /^https:\/\/(github\.com|api\.github\.com|codeload\.github\.com|objects\.githubusercontent\.com)\//i.test(raw);
+    }
+
+    function fmtUpdateTs(isoStr) {
+        if (!isoStr) return "Never";
+        try {
+            const dt = new Date(isoStr);
+            if (isNaN(dt.getTime())) return String(isoStr);
+            return dt.toLocaleString();
+        } catch (_) {
+            return String(isoStr);
+        }
+    }
+
+    function syncFooterVersionControl(isAdmin) {
+        const btn = document.getElementById("footerVersionBtn");
+        const dot = document.getElementById("footerVersionDot");
+        const hint = document.getElementById("footerUpdateHint");
+        if (!btn) return;
+        if (isAdmin) {
+            btn.disabled = false;
+            btn.removeAttribute("aria-disabled");
+            btn.classList.remove("is-static");
+            if (window.TL.updateStatus) renderUpdateStatus(window.TL.updateStatus);
+        } else {
+            btn.disabled = true;
+            btn.setAttribute("aria-disabled", "true");
+            btn.classList.remove("is-update", "is-muted-update");
+            btn.classList.add("is-static");
+            if (dot) dot.style.display = "none";
+            if (hint) {
+                hint.style.display = "none";
+                hint.innerHTML = "";
+            }
+            const curVer = (window.TL.updateStatus && window.TL.updateStatus.current_version) || "";
+            if (curVer) {
+                const txt = document.getElementById("footerVersionText");
+                if (txt) txt.textContent = `v${curVer}`;
+            }
+            btn.setAttribute("title", "TorLoader version");
+        }
+    }
+
+    function stopUpdateInstallPoller() {
+        if (window.TL.updateInstallTimer) {
+            clearTimeout(window.TL.updateInstallTimer);
+            window.TL.updateInstallTimer = null;
+        }
+        window.TL.updateAwaitingRestart = false;
+    }
+
+    function renderInstallProgress(ist) {
+        const panel = document.getElementById("updateProgressPanel");
+        const phaseEl = document.getElementById("updateProgressPhase");
+        const pctEl = document.getElementById("updateProgressPct");
+        const fillEl = document.getElementById("updateProgressFill");
+        const msgEl = document.getElementById("updateProgressMsg");
+        const metaEl = document.getElementById("updateProgressMeta");
+        const logEl = document.getElementById("updateProgressLog");
+        const installBtn = document.getElementById("btnInstallUpdate");
+        const checkBtn = document.getElementById("btnCheckUpdatesNow");
+        if (!panel || !ist) return;
+
+        const phase = String(ist.phase || "idle");
+        const show = Boolean(ist.active || (phase && phase !== "idle"));
+        panel.style.display = show ? "block" : "none";
+        if (!show) return;
+
+        const pct = Math.max(0, Math.min(100, Number(ist.progress_pct || 0)));
+        if (pctEl) pctEl.textContent = `${pct.toFixed(0)}%`;
+        if (fillEl) {
+            fillEl.style.width = `${pct.toFixed(1)}%`;
+            fillEl.style.background = phase === "failed"
+                ? "var(--accent-red)"
+                : (phase === "completed" ? "var(--accent-green)" : "");
+        }
+        if (phaseEl) {
+            const labelMap = {
+                preflight: "PREFLIGHT",
+                downloading: "DOWNLOADING",
+                verifying: "VERIFYING",
+                extracting: "EXTRACTING",
+                backing_up: "BACKING UP",
+                applying: "APPLYING",
+                dependencies: "PIP INSTALL",
+                validating: "VALIDATING",
+                restarting: "RESTARTING",
+                completed: "COMPLETED",
+                failed: "FAILED"
+            };
+            phaseEl.textContent = labelMap[phase] || phase.toUpperCase();
+            phaseEl.className = "badge-pill " + (
+                phase === "completed" ? "badge-green"
+                    : (phase === "failed" ? "badge-red"
+                        : (phase === "restarting" ? "badge-amber" : "badge-indigo"))
+            );
+        }
+        if (msgEl) {
+            msgEl.textContent = ist.error
+                ? `${ist.message || "Update failed."} ${ist.error}`
+                : (ist.message || "Working…");
+            msgEl.style.color = phase === "failed"
+                ? "var(--accent-red)"
+                : (phase === "completed" ? "var(--accent-green)" : "var(--text-secondary)");
+        }
+        if (metaEl) {
+            const bits = [];
+            if (ist.target_tag) bits.push(`Target: ${ist.target_tag}`);
+            if (Number(ist.bytes_done || 0) > 0) {
+                const tot = Number(ist.total_bytes || 0);
+                bits.push(tot > 0 ? `${fmtBytes(ist.bytes_done)} / ${fmtBytes(tot)}` : `${fmtBytes(ist.bytes_done)}`);
+            }
+            if (ist.sha256) bits.push(`SHA-256: ${String(ist.sha256).slice(0, 12)}…`);
+            if (ist.checksum_verified) bits.push("Checksum ✓");
+            if (ist.deps_updated) bits.push("Deps updated");
+            if (ist.rolled_back) bits.push("Rolled back");
+            metaEl.textContent = bits.join(" • ");
+        }
+        if (logEl) {
+            const logs = Array.isArray(ist.logs) ? ist.logs : [];
+            if (logs.length) {
+                logEl.style.display = "block";
+                logEl.textContent = logs.join("\n");
+                logEl.scrollTop = logEl.scrollHeight;
+            } else {
+                logEl.style.display = "none";
+            }
+        }
+        const busy = Boolean(ist.active || phase === "restarting");
+        if (installBtn) installBtn.disabled = busy;
+        if (checkBtn) checkBtn.disabled = busy;
+    }
+
+    function renderUpdateStatus(st) {
+        if (!st || !window.TL.user || !window.TL.user.is_admin) return;
+        window.TL.updateStatus = st;
+
+        const btn = document.getElementById("footerVersionBtn");
+        const dot = document.getElementById("footerVersionDot");
+        const txt = document.getElementById("footerVersionText");
+        const hint = document.getElementById("footerUpdateHint");
+        const curVer = st.current_version || "";
+        const latVer = st.latest_version || "";
+        const hasUpd = Boolean(st.update_available);
+        const dismissed = Boolean(st.dismissed);
+
+        if (txt && curVer) txt.textContent = `v${curVer}`;
+        if (btn) {
+            btn.disabled = false;
+            btn.removeAttribute("aria-disabled");
+            btn.classList.remove("is-static", "is-update", "is-muted-update");
+            if (hasUpd && !dismissed) {
+                btn.classList.add("is-update");
+                if (dot) dot.style.display = "inline-block";
+                if (hint) {
+                    hint.style.display = "inline";
+                    hint.innerHTML = `<span class="footer-update-hint-full">• v${esc(latVer)} available</span><span class="footer-update-hint-short">• Update</span>`;
+                }
+                btn.setAttribute("title", `Update available: v${latVer} (click for release notes & install)`);
+            } else if (hasUpd && dismissed) {
+                btn.classList.add("is-muted-update");
+                if (dot) dot.style.display = "inline-block";
+                if (hint) {
+                    hint.style.display = "none";
+                    hint.innerHTML = "";
+                }
+                btn.setAttribute("title", `TorLoader v${curVer} — update v${latVer} available (dismissed)`);
+            } else {
+                if (dot) dot.style.display = "none";
+                if (hint) {
+                    hint.style.display = "none";
+                    hint.innerHTML = "";
+                }
+                const tipState = st.status === "unreachable" ? "GitHub unreachable over Tor" : (st.status === "up_to_date" ? "Up to date" : "Click to check for updates");
+                btn.setAttribute("title", `TorLoader v${curVer} — ${tipState}`);
+            }
+        }
+
+        // Single non-spammy session toast for newly discovered undismissed updates
+        if (hasUpd && !dismissed && latVer) {
+            try {
+                const seenTag = sessionStorage.getItem("tl_update_toast_tag");
+                if (seenTag !== latVer) {
+                    sessionStorage.setItem("tl_update_toast_tag", latVer);
+                    showToast(`TorLoader update available: v${latVer}. Click the footer version tag to view or install.`, "info", 6500);
+                }
+            } catch (_) { }
+        }
+
+        // Settings inline summary
+        const inlineEl = document.getElementById("settingsUpdateInlineStatus");
+        if (inlineEl) {
+            if (hasUpd) {
+                inlineEl.textContent = `Update available: v${latVer} (installed: v${curVer}).`;
+                inlineEl.style.color = "var(--accent-amber)";
+            } else if (st.status === "up_to_date") {
+                inlineEl.textContent = `Up to date (v${curVer}) • Last checked: ${fmtUpdateTs(st.checked_at)}.`;
+                inlineEl.style.color = "var(--accent-green)";
+            } else if (st.status === "unreachable" || st.status === "rate_limited") {
+                inlineEl.textContent = st.error || "GitHub unreachable over Tor.";
+                inlineEl.style.color = "var(--text-muted)";
+            } else if (st.status === "disabled") {
+                inlineEl.textContent = "Automatic GitHub update checks are disabled.";
+                inlineEl.style.color = "var(--text-muted)";
+            } else {
+                inlineEl.textContent = `Installed: v${curVer} • Last checked: ${fmtUpdateTs(st.checked_at)}.`;
+                inlineEl.style.color = "var(--text-muted)";
+            }
+        }
+
+        // Modal fields
+        const banner = document.getElementById("updateStatusBanner");
+        const sBadge = document.getElementById("updateStatusBadge");
+        const iconBadge = document.getElementById("updateModalIconBadge");
+        const cmpEl = document.getElementById("updateVersionCompare");
+        const msgEl = document.getElementById("updateStatusMessage");
+        const checkBtn = document.getElementById("btnCheckUpdatesNow");
+        const installBtn = document.getElementById("btnInstallUpdate");
+        const dismissBtn = document.getElementById("btnDismissUpdate");
+        const ghLink = document.getElementById("updateGitHubLink");
+        const repoEl = document.getElementById("updateMetaRepo");
+        const versEl = document.getElementById("updateMetaVersions");
+        const checkedEl = document.getElementById("updateMetaChecked");
+        const srcEl = document.getElementById("updateMetaSource");
+        const relSec = document.getElementById("updateReleaseSection");
+        const relTitle = document.getElementById("updateReleaseTitle");
+        const relDate = document.getElementById("updateReleaseDate");
+        const relNotes = document.getElementById("updateReleaseNotes");
+        const writeHint = document.getElementById("updateWritableHint");
+
+        if (banner) {
+            banner.className = "update-status-banner" + (
+                hasUpd ? " is-update"
+                    : (st.status === "up_to_date" ? " is-ok"
+                        : ((st.status === "unreachable" || st.status === "rate_limited") ? " is-err" : ""))
+            );
+        }
+        if (sBadge) {
+            const stMap = {
+                update_available: ["UPDATE AVAILABLE", "badge-amber"],
+                up_to_date: ["UP TO DATE", "badge-green"],
+                checking: ["CHECKING…", "badge-indigo"],
+                disabled: ["DISABLED", ""],
+                no_releases: ["NO RELEASES", ""],
+                rate_limited: ["RATE LIMITED", "badge-amber"],
+                unreachable: ["UNREACHABLE", "badge-red"],
+                never_checked: ["NOT CHECKED", ""]
+            };
+            const [lbl, cls] = stMap[st.status] || [String(st.status || "UNKNOWN").toUpperCase(), ""];
+            sBadge.textContent = lbl;
+            sBadge.className = "badge-pill" + (cls ? " " + cls : "");
+        }
+        if (iconBadge) {
+            iconBadge.className = "badge-pill " + (hasUpd ? "badge-amber" : (st.status === "up_to_date" ? "badge-green" : "badge-indigo"));
+        }
+        if (cmpEl) cmpEl.textContent = hasUpd ? `v${curVer} → v${latVer}` : `v${curVer}`;
+        if (msgEl) {
+            if (hasUpd) {
+                msgEl.textContent = st.release && st.release.prerelease
+                    ? `A new pre-release (v${latVer}) is available on GitHub.`
+                    : `A new release (v${latVer}) is available on GitHub.`;
+            } else if (st.status === "up_to_date") {
+                msgEl.textContent = "You are running the latest published release.";
+            } else if (st.status === "checking") {
+                msgEl.textContent = "Querying GitHub releases over Tor SOCKS5h…";
+            } else if (st.status === "disabled") {
+                msgEl.textContent = "Automatic checks are disabled in Settings → Engine & Quotas.";
+            } else if (st.status === "no_releases") {
+                msgEl.textContent = "No published releases found on GitHub yet.";
+            } else if (st.status === "rate_limited" || st.status === "unreachable") {
+                msgEl.textContent = st.error || "GitHub could not be reached over Tor right now.";
+            } else {
+                msgEl.textContent = "Click \"Check Now\" to query GitHub releases over Tor.";
+            }
+        }
+        if (checkBtn) checkBtn.disabled = Boolean(st.checking || st.installing);
+        if (installBtn) {
+            installBtn.style.display = hasUpd ? "inline-flex" : "none";
+            if (!st.installing && !(window.TL.updateInstallStatus && window.TL.updateInstallStatus.phase === "restarting")) {
+                installBtn.disabled = !st.can_self_update;
+                installBtn.title = st.can_self_update
+                    ? `Download & install v${latVer} over Tor`
+                    : "Application directory is not writable by the service user — use manual CLI commands.";
+            }
+        }
+        if (dismissBtn) {
+            dismissBtn.style.display = hasUpd ? "inline-flex" : "none";
+            dismissBtn.textContent = dismissed ? "Restore Badge" : "Dismiss Version";
+        }
+        if (ghLink) {
+            const targetUrl = (st.release && isSafeGitHubHref(st.release.html_url))
+                ? st.release.html_url
+                : (isSafeGitHubHref(st.releases_url) ? st.releases_url : "https://github.com/TheyAreMe/TorDLManager/releases");
+            ghLink.href = targetUrl;
+        }
+        if (repoEl) repoEl.textContent = st.repo || "TheyAreMe/TorDLManager";
+        if (versEl) versEl.textContent = `v${curVer} / ${latVer ? "v" + latVer : "—"}`;
+        if (checkedEl) checkedEl.textContent = fmtUpdateTs(st.checked_at);
+        if (srcEl) {
+            const srcLabel = st.source === "github_redirect" ? "Redirect fallback" : (st.source === "github_api" ? "GitHub API" : "—");
+            const routeLabel = st.source ? (st.via_tor ? "Tor SOCKS5h" : "Clearnet Override") : "—";
+            srcEl.textContent = st.source ? `${routeLabel} • ${srcLabel}` : "—";
+        }
+        if (relSec && relTitle && relDate && relNotes) {
+            if (st.release && (st.release.body || st.release.name)) {
+                relSec.style.display = "block";
+                relTitle.textContent = st.release.name || st.release.tag_name || "Release Notes";
+                relDate.textContent = st.release.published_at ? fmtUpdateTs(st.release.published_at) : "";
+                // Strictly safe plain-text rendering — never inject external markdown as HTML
+                relNotes.textContent = st.release.body || "No release notes provided.";
+            } else {
+                relSec.style.display = "none";
+            }
+        }
+        if (writeHint) {
+            if (hasUpd && !st.can_self_update) {
+                writeHint.textContent = "Note: In-app install is disabled because the app folder is read-only for the service user.";
+                writeHint.style.color = "var(--accent-amber)";
+            } else {
+                writeHint.textContent = "";
+                writeHint.style.color = "var(--text-muted)";
+            }
+        }
+    }
+
+    window.openUpdateModal = async function () {
+        if (!window.TL.user || !window.TL.user.is_admin) return;
+        const modal = document.getElementById("updateModal");
+        if (!modal) return;
+        modal.style.display = "flex";
+        if (window.renderIcons) window.renderIcons(modal);
+        try {
+            const { data } = await apiFetch("/api/settings/updates/status");
+            if (data.ok) {
+                if (data.update_status) renderUpdateStatus(data.update_status);
+                if (data.install_status) {
+                    window.TL.updateInstallStatus = data.install_status;
+                    renderInstallProgress(data.install_status);
+                    if (data.install_status.active || data.install_status.phase === "restarting") {
+                        scheduleUpdateInstallPoll(700);
+                    }
+                }
+            }
+        } catch (err) {
+            showToast(err.message || "Could not load update status.", "error");
+        }
+    };
+
+    window.closeUpdateModal = function () {
+        const modal = document.getElementById("updateModal");
+        if (modal) modal.style.display = "none";
+    };
+
+    window.checkForUpdatesNow = async function () {
+        if (!window.TL.user || !window.TL.user.is_admin) return;
+        const checkBtn = document.getElementById("btnCheckUpdatesNow");
+        if (checkBtn) checkBtn.disabled = true;
+        showToast("Checking GitHub releases over Tor…", "info");
+        try {
+            const { data } = await apiFetch("/api/settings/updates/check", { method: "POST" });
+            if (data.ok && data.update_status) {
+                renderUpdateStatus(data.update_status);
+                if (data.install_status) renderInstallProgress(data.install_status);
+                const st = data.update_status;
+                if (st.update_available) showToast(`Update available: v${st.latest_version}!`, "success");
+                else if (st.status === "up_to_date") showToast(`TorLoader v${st.current_version} is up to date.`, "success");
+                else if (st.status === "unreachable" || st.status === "rate_limited") showToast(st.error || "GitHub unreachable over Tor.", "error");
+            }
+        } catch (err) {
+            showToast(err.message || "Update check failed.", "error");
+        } finally {
+            if (checkBtn) checkBtn.disabled = false;
+        }
+    };
+
+    window.dismissCurrentUpdate = async function () {
+        const st = window.TL.updateStatus;
+        if (!st || !st.latest_version) return;
+        const nextVal = st.dismissed ? "" : st.latest_version;
+        try {
+            const { data } = await apiFetch("/api/settings/updates/dismiss", {
+                method: "POST",
+                json: { version: nextVal }
+            });
+            if (data.ok && data.update_status) {
+                renderUpdateStatus(data.update_status);
+                showToast(nextVal ? `Dismissed badge for v${nextVal}.` : "Update badge restored.", "info");
+            }
+        } catch (err) {
+            showToast(err.message || "Could not update dismissal state.", "error");
+        }
+    };
+
+    function scheduleUpdateInstallPoll(delayMs = 700) {
+        if (window.TL.updateInstallTimer) clearTimeout(window.TL.updateInstallTimer);
+        window.TL.updateInstallTimer = setTimeout(pollUpdateInstallStatus, delayMs);
+    }
+
+    async function pollUpdateInstallStatus() {
+        if (!window.TL.authenticated || !window.TL.user || !window.TL.user.is_admin) {
+            stopUpdateInstallPoller();
+            return;
+        }
+        try {
+            const { data } = await apiFetch("/api/settings/updates/install-status");
+            if (data.ok && data.install_status) {
+                const ist = data.install_status;
+                window.TL.updateInstallStatus = ist;
+                renderInstallProgress(ist);
+                if (data.update_status) renderUpdateStatus(data.update_status);
+
+                if (ist.active) {
+                    scheduleUpdateInstallPoll(700);
+                    return;
+                }
+                if (ist.phase === "restarting") {
+                    window.TL.updateAwaitingRestart = true;
+                    window.TL.updateRestartTargetVer = ist.target_version || "";
+                    scheduleUpdateInstallPoll(1500);
+                    return;
+                }
+                if (ist.phase === "completed") {
+                    const wasRestarting = window.TL.updateAwaitingRestart;
+                    stopUpdateInstallPoller();
+                    if (ist.restart_required) {
+                        showToast(ist.message || "Update installed. Restart TorLoader manually.", "success", 7000);
+                    } else {
+                        showToast(ist.message || `Updated to v${ist.current_version}!`, "success", 6000);
+                        if (wasRestarting || (ist.restart_mode && ist.restart_mode !== "manual")) {
+                            setTimeout(() => window.location.reload(), 1600);
+                        }
+                    }
+                    return;
+                }
+                if (ist.phase === "failed") {
+                    stopUpdateInstallPoller();
+                    showToast(ist.error || ist.message || "Update failed.", "error", 7000);
+                    return;
+                }
+            }
+        } catch (_) {
+            if (window.TL.updateAwaitingRestart) {
+                const msgEl = document.getElementById("updateProgressMsg");
+                if (msgEl) msgEl.textContent = "Restarting TorLoader… waiting for server to come back online…";
+                scheduleUpdateInstallPoll(1500);
+                return;
+            }
+        }
+        stopUpdateInstallPoller();
+    }
+
+    window.startInstallUpdate = async function (forceInterrupt = false) {
+        const st = window.TL.updateStatus;
+        if (!st || !st.update_available || !st.release || !st.release.tag_name) return;
+        const tag = st.release.tag_name;
+
+        if (!forceInterrupt) {
+            const ok = await showConfirmDialog({
+                title: `Install TorLoader ${tag}?`,
+                message: "TorLoader will download the release archive over Tor, verify integrity, back up existing files, apply the update, update dependencies if changed, and restart gracefully. Your .env, database, Vault, and custom plugins are preserved.",
+                confirmText: "Download & Install",
+                cancelText: "Cancel"
+            });
+            if (!ok) return;
+        }
+
+        const installBtn = document.getElementById("btnInstallUpdate");
+        if (installBtn) installBtn.disabled = true;
+
+        try {
+            const { status, data } = await apiFetch("/api/settings/updates/install", {
+                method: "POST",
+                json: { tag_name: tag, force_interrupt: Boolean(forceInterrupt) }
+            });
+            if (status === 409 && !forceInterrupt && /active download|active transfer/i.test(data.error || "")) {
+                const okInt = await showConfirmDialog({
+                    title: "Active transfers running",
+                    message: `${data.error}\n\nInterrupt them and install ${tag} now?`,
+                    confirmText: "Interrupt & Install",
+                    cancelText: "Wait",
+                    danger: true
+                });
+                if (okInt) return window.startInstallUpdate(true);
+                if (installBtn) installBtn.disabled = false;
+                return;
+            }
+            if (!data.ok) {
+                if (data.install_status) renderInstallProgress(data.install_status);
+                showToast(data.error || "Could not start update.", "error", 6500);
+                if (installBtn) installBtn.disabled = false;
+                return;
+            }
+            if (data.install_status) {
+                window.TL.updateInstallStatus = data.install_status;
+                renderInstallProgress(data.install_status);
+            }
+            window.TL.updateAwaitingRestart = false;
+            scheduleUpdateInstallPoll(500);
+        } catch (err) {
+            showToast(err.message || "Could not start update installation.", "error");
+            if (installBtn) installBtn.disabled = false;
+        }
+    };
+
+    window.copyUpdateCommand = async function () {
+        const el = document.getElementById("updateManualCmd");
+        if (!el) return;
+        try {
+            await navigator.clipboard.writeText(el.textContent.trim());
+            showToast("Upgrade command copied.", "success");
+        } catch (_) {
+            showToast("Could not copy automatically — select and copy manually.", "info");
+        }
+    };
 
     /* =========================================================================
        BOOTSTRAP ON DOM READY

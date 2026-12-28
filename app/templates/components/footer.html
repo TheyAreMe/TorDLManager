@@ -5,7 +5,15 @@
             <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="TorLoader"
                 style="width: 20px; height: 20px;">
             <span style="font-weight: 800; color: var(--text-primary);">TorLoader</span>
-            <span class="badge-pill" style="font-size: 0.66rem;">v{{ app_version }}</span>
+            <button type="button" id="footerVersionBtn"
+                class="badge-pill footer-version-btn{{ '' if (is_authenticated and initial_user and initial_user.is_admin) else ' is-static' }}"
+                onclick="openUpdateModal()"
+                {{ '' if (is_authenticated and initial_user and initial_user.is_admin) else 'disabled aria-disabled=true' }}
+                title="TorLoader v{{ app_version }}">
+                <span id="footerVersionDot" class="footer-version-dot" style="display: none;"></span>
+                <span id="footerVersionText">v{{ app_version }}</span>
+                <span id="footerUpdateHint" class="footer-update-hint" style="display: none;"></span>
+            </button>
         </div>
 
         <div class="footer-copyright">

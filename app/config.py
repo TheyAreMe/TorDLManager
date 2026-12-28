@@ -51,7 +51,7 @@ def _resolve_storage_path(env_var: str, default_rel: str) -> Path:
 
 class Config:
     APP_NAME = "TorLoader"
-    APP_VERSION = "1.4.0"
+    APP_VERSION = "1.4.1"
     BASE_DIR = BASE_DIR
     INSTANCE_DIR = INSTANCE_DIR
 
@@ -84,6 +84,10 @@ class Config:
     GLOBAL_SPEED_LIMIT_KBPS = int(os.environ.get("GLOBAL_SPEED_LIMIT_KBPS", "0"))
     ALLOW_LAN_DIRECT_TRANSFER = os.environ.get("ALLOW_LAN_DIRECT_TRANSFER", "true").lower() in ("1", "true", "yes", "on")
     DEFAULT_USER_QUOTA_MB = int(os.environ.get("DEFAULT_USER_QUOTA_MB", "0"))
+
+    GITHUB_REPO = os.environ.get("GITHUB_REPO", "TheyAreMe/TorDLManager").strip()
+    UPDATE_CHECK_ENABLED = os.environ.get("UPDATE_CHECK_ENABLED", "true").lower() in ("1", "true", "yes", "on")
+    UPDATE_CHECK_INTERVAL_SECONDS = int(os.environ.get("UPDATE_CHECK_INTERVAL_SECONDS", "21600"))
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

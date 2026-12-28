@@ -1,0 +1,105 @@
+<!-- Admin-Only GitHub Release Updates & Live Self-Updater Modal -->
+<div id="updateModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="TorLoader Software Updates" onclick="if(event.target===this)closeUpdateModal()">
+    <div class="modal-card update-modal-card">
+        <div class="update-modal-hdr">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <span id="updateModalIconBadge" class="badge-pill badge-indigo" style="padding: 6px 8px;">
+                    <i data-icon="refresh-cw" data-size="16"></i>
+                </span>
+                <div style="min-width: 0;">
+                    <h2 style="font-size: 1.06rem; font-weight: 800;">TorLoader Updates</h2>
+                    <div id="updateModalSub" style="font-size: 0.76rem; color: var(--text-muted);">GitHub Release checker &amp; live updater (routed strictly over Tor)</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeUpdateModal()" title="Close"><i data-icon="x" data-size="15"></i></button>
+        </div>
+
+        <!-- Status Hero Banner -->
+        <div id="updateStatusBanner" class="update-status-banner">
+            <div style="min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span id="updateStatusBadge" class="badge-pill">NOT CHECKED</span>
+                    <span id="updateVersionCompare" class="mono" style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">v{{ app_version }}</span>
+                </div>
+                <div id="updateStatusMessage" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 5px;">
+                    Click &ldquo;Check Now&rdquo; to query GitHub releases over Tor.
+                </div>
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex-shrink: 0;">
+                <button type="button" id="btnCheckUpdatesNow" class="btn btn-sm" onclick="checkForUpdatesNow()">
+                    <i data-icon="refresh-cw" data-size="13"></i> Check Now
+                </button>
+                <button type="button" id="btnInstallUpdate" class="btn btn-sm btn-primary" style="display: none;" onclick="startInstallUpdate()">
+                    <i data-icon="download" data-size="13"></i> Download &amp; Install Update
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Installation Progress Panel -->
+        <div id="updateProgressPanel" class="update-progress-panel" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span id="updateProgressPhase" class="badge-pill badge-indigo">PREPARING</span>
+                <span id="updateProgressPct" class="mono" style="font-size: 0.78rem; font-weight: 700;">0%</span>
+            </div>
+            <div class="progress-track" style="margin: 8px 0 6px; height: 8px;">
+                <div id="updateProgressFill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+            <div id="updateProgressMsg" style="font-size: 0.78rem; color: var(--text-secondary);">Waiting to start…</div>
+            <div id="updateProgressMeta" class="mono" style="font-size: 0.72rem; color: var(--text-muted); margin-top: 4px;"></div>
+            <pre id="updateProgressLog" class="update-log-box" style="display: none;"></pre>
+        </div>
+
+        <!-- Metadata Grid -->
+        <div class="update-meta-grid">
+            <div class="update-meta-card">
+                <div class="update-meta-lbl">Repository</div>
+                <div id="updateMetaRepo" class="update-meta-val mono">TheyAreMe/TorDLManager</div>
+            </div>
+            <div class="update-meta-card">
+                <div class="update-meta-lbl">Installed / Latest</div>
+                <div id="updateMetaVersions" class="update-meta-val mono">v{{ app_version }} / —</div>
+            </div>
+            <div class="update-meta-card">
+                <div class="update-meta-lbl">Last Checked</div>
+                <div id="updateMetaChecked" class="update-meta-val">—</div>
+            </div>
+            <div class="update-meta-card">
+                <div class="update-meta-lbl">Transport &amp; Source</div>
+                <div id="updateMetaSource" class="update-meta-val">—</div>
+            </div>
+        </div>
+
+        <!-- Release Notes (strictly escaped textContent) -->
+        <div id="updateReleaseSection" style="display: none; margin-top: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                <strong id="updateReleaseTitle" style="font-size: 0.86rem;">Release Notes</strong>
+                <span id="updateReleaseDate" class="mono" style="font-size: 0.72rem; color: var(--text-muted);"></span>
+            </div>
+            <pre id="updateReleaseNotes" class="update-notes-box"></pre>
+        </div>
+
+        <!-- Manual Upgrade Commands -->
+        <details class="update-manual-collapse">
+            <summary>Manual upgrade commands (CLI / systemd)</summary>
+            <div class="update-cmd-row">
+                <code id="updateManualCmd" class="mono">git pull &amp;&amp; ./venv/bin/pip install -r requirements.txt &amp;&amp; sudo systemctl restart torloader</code>
+                <button type="button" class="btn btn-xs" onclick="copyUpdateCommand()" title="Copy command">
+                    <i data-icon="copy" data-size="12"></i> Copy
+                </button>
+            </div>
+            <div id="updateWritableHint" style="font-size: 0.73rem; color: var(--text-muted); margin-top: 6px;"></div>
+        </details>
+
+        <div class="update-modal-footer">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <a id="updateGitHubLink" href="https://github.com/TheyAreMe/TorDLManager/releases" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+                    <i data-icon="external-link" data-size="13"></i> View on GitHub
+                </a>
+                <button type="button" id="btnDismissUpdate" class="btn btn-sm" style="display: none;" onclick="dismissCurrentUpdate()">
+                    Dismiss Version
+                </button>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeUpdateModal()">Close</button>
+        </div>
+    </div>
+</div>

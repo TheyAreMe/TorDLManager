@@ -32,6 +32,24 @@ DEFAULT_SETTINGS: dict[str, tuple[str, str]] = {
     "tls_key_path": ("/etc/ssl/torloader/torloader.key", "str"),
     "tls_last_action": ("", "str"),
     "tls_last_error": ("", "str"),
+    "update_check_enabled": ("true", "bool"),
+    "update_check_include_prereleases": ("false", "bool"),
+    "update_check_last_ts": ("", "str"),
+    "update_check_etag": ("", "str"),
+    "update_check_latest_json": ("", "str"),
+    "update_check_last_status": ("", "str"),
+    "update_check_last_error": ("", "str"),
+    "update_dismissed_version": ("", "str"),
+}
+
+INTERNAL_SETTING_KEYS: set[str] = {
+    "tor_control_password_enc",
+    "update_check_last_ts",
+    "update_check_etag",
+    "update_check_latest_json",
+    "update_check_last_status",
+    "update_check_last_error",
+    "update_dismissed_version",
 }
 
 
@@ -114,7 +132,7 @@ class Setting(db.Model):
     def get_all_public_dict(cls) -> dict:
         out = {}
         for k, (def_val, vtype) in DEFAULT_SETTINGS.items():
-            if k.endswith("_enc"):
+            if k.endswith("_enc") or k in INTERNAL_SETTING_KEYS:
                 continue
             if vtype == "bool":
                 out[k] = cls.get_bool(k, def_val == "true")

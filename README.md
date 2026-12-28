@@ -1,4 +1,4 @@
-# 🧅 TorLoader
+# 🧅 TorDLManager (TorLoader)
 
 **Self-hosted, privacy-first web download manager, Tor browser & dual-pane SFTP/FTP transfer suite routed over the Tor network (`SOCKS5h`). It usage is intended to give a self hostable and free download hub secured by the tor network to protect the privacy of individuals, journalists, activists and other people that need to download files securely, while not having access to a secure connection.**
 

@@ -212,6 +212,10 @@ def adaptive_poll():
     }
 
     if current_user.is_admin:
+        from app.services.update_service import update_service
+
+        update_service.maybe_schedule_check(current_app._get_current_object())
+        resp["update_status"] = update_service.get_cached_status()
         resp["users_filter_list"] = [
             {"id": u.id, "username": u.username, "role": u.role}
             for u in User.query.order_by(User.username.asc()).all()

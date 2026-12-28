@@ -383,6 +383,39 @@
                     <input type="number" id="sysDefaultQuota" class="form-input mono" min="0" placeholder="0 = unlimited" style="max-width: 240px;">
                 </div>
 
+                <div class="settings-item-block" data-setting-item data-setting-keywords="update version github release check prerelease auto upgrade">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <div>
+                            <div class="form-label" style="margin-bottom: 2px;">Software Updates (GitHub)</div>
+                            <div class="settings-item-hint" style="margin-bottom: 0;">Checks <span class="mono">TheyAreMe/TorDLManager</span> releases strictly over Tor. Admins only.</div>
+                        </div>
+                        <button type="button" class="btn btn-sm" onclick="openUpdateModal()">
+                            <i data-icon="refresh-cw" data-size="13"></i> Check for Updates
+                        </button>
+                    </div>
+                    <div class="settings-toggle-row">
+                        <div>
+                            <div class="settings-toggle-title">Automatically check GitHub for updates</div>
+                            <div class="settings-toggle-desc">Cached every 6 hours with ETag &amp; redirect fallback on Tor API rate limits.</div>
+                        </div>
+                        <label class="tl-switch">
+                            <input type="checkbox" id="sysUpdateCheckEnabled" checked>
+                            <span class="tl-switch-slider"></span>
+                        </label>
+                    </div>
+                    <div class="settings-toggle-row">
+                        <div>
+                            <div class="settings-toggle-title">Include pre-releases</div>
+                            <div class="settings-toggle-desc">Also surface beta / release-candidate tags alongside stable releases.</div>
+                        </div>
+                        <label class="tl-switch">
+                            <input type="checkbox" id="sysUpdatePrereleases">
+                            <span class="tl-switch-slider"></span>
+                        </label>
+                    </div>
+                    <div id="settingsUpdateInlineStatus" class="settings-item-hint" style="margin-top: 6px; margin-bottom: 0;"></div>
+                </div>
+
                 <div class="settings-panel-footer">
                     <span class="settings-footer-note">Shared with Tor &amp; Kill-Switch settings</span>
                     <button type="button" class="btn btn-primary btn-sm" onclick="saveSystemSettings()">Save Global Tor &amp; Engine Settings</button>

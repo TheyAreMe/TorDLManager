@@ -6,12 +6,12 @@ Enforces strict separation:
   and User Directory CRUD (create, disable, reset password, set quota, delete user).
 """
 import shutil
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 from flask_login import current_user, login_required
 
 from app.extensions import db
 from app.models.plugin_config import UserCredential
-from app.models.setting import DEFAULT_SETTINGS, Setting
+from app.models.setting import DEFAULT_SETTINGS, INTERNAL_SETTING_KEYS, Setting
 from app.models.user import User
 from app.routes import admin_required
 from app.services.crypto_service import encrypt_secret
@@ -145,7 +145,7 @@ def update_system_settings():
     tor_touched = False
 
     for key, (_, vtype) in DEFAULT_SETTINGS.items():
-        if key == "tor_control_password_enc":
+        if key in INTERNAL_SETTING_KEYS:
             continue
         if key in data:
             val = data[key]
@@ -364,4 +364,83 @@ def download_public_tls_cert():
         data,
         mimetype="application/x-x509-ca-cert",
         headers={"Content-Disposition": f'attachment; filename="{fname or "torloader.crt"}"'},
+    )
+
+
+# =========================================================================
+# ADMIN-ONLY GITHUB RELEASE UPDATE CHECKER & LIVE INSTALLER
+# =========================================================================
+
+@settings_api_bp.get("/updates/status")
+@login_required
+@admin_required
+def get_update_status():
+    from app.services.update_service import update_service
+
+    return jsonify(
+        {
+            "ok": True,
+            "update_status": update_service.get_cached_status(),
+            "install_status": update_service.get_install_status(),
+        }
+    )
+
+
+@settings_api_bp.post("/updates/check")
+@login_required
+@admin_required
+def check_updates_now():
+    from app.services.update_service import update_service
+
+    st = update_service.check_for_updates(force=True)
+    return jsonify(
+        {
+            "ok": True,
+            "update_status": st,
+            "install_status": update_service.get_install_status(),
+        }
+    )
+
+
+@settings_api_bp.post("/updates/dismiss")
+@login_required
+@admin_required
+def dismiss_update_version():
+    from app.services.update_service import update_service
+
+    data = request.get_json(silent=True) or {}
+    version = str(data.get("version") or "").strip()
+    st = update_service.dismiss_version(version)
+    return jsonify({"ok": True, "update_status": st})
+
+
+@settings_api_bp.post("/updates/install")
+@login_required
+@admin_required
+def install_update_now():
+    from app.services.update_service import update_service
+
+    data = request.get_json(silent=True) or {}
+    target_tag = str(data.get("tag_name") or "").strip()
+    force_interrupt = bool(data.get("force_interrupt", False))
+    ok, msg, ist = update_service.start_install(
+        current_app._get_current_object(),
+        target_tag=target_tag,
+        force_interrupt=force_interrupt,
+    )
+    return jsonify({"ok": ok, "message": msg, "error": ("" if ok else msg), "install_status": ist}), (202 if ok else 409)
+
+
+@settings_api_bp.get("/updates/install-status")
+@login_required
+@admin_required
+def get_update_install_status():
+    from app.services.update_service import update_service
+
+    return jsonify(
+        {
+            "ok": True,
+            "install_status": update_service.get_install_status(),
+            "update_status": update_service.get_cached_status(),
+        }
     )
