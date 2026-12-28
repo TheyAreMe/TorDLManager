@@ -1,0 +1,18 @@
+[Unit]
+Description=TorLoader - Self-Hosted Web Download Manager over Tor
+After=network.target tor.service
+Wants=tor.service
+
+[Service]
+User=torloader
+Group=debian-tor
+WorkingDirectory=/opt/torloader
+Environment="PATH=/opt/torloader/venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+Environment="MALLOC_ARENA_MAX=2"
+ExecStart=/opt/torloader/venv/bin/gunicorn -c gunicorn.conf.py wsgi:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

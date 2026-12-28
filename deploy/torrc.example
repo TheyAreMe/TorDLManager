@@ -1,0 +1,12 @@
+# Recommended /etc/tor/torrc additions for TorLoader
+# Provides SOCKS5h proxy with per-package stream isolation (IsolateSOCKSAuth)
+# and ControlPort access for live RAG telemetry, exit-node country/nickname, and NEWNYM circuit rotation.
+
+SOCKSPort 127.0.0.1:9050 IsolateSOCKSAuth
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+CookieAuthFileGroupReadable 1
+
+# Optional alternative to CookieAuthentication:
+# Generate a hashed password via: tor --hash-password "your_control_password"
+# HashedControlPassword 16:...

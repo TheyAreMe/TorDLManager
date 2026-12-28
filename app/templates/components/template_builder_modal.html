@@ -1,0 +1,221 @@
+<!-- Community Hoster Template Studio Modal (Admin Create / Edit / Dry-Run Test) -->
+<div id="templateBuilderModal" class="modal-overlay" style="display: none; z-index: 250;" role="dialog" aria-modal="true" aria-labelledby="tplModalTitle" onclick="if (event.target === this) closeTemplateBuilderModal();">
+    <div class="modal-card" style="max-width: 880px; padding: 20px 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="dialog-icon-badge badge-purple">
+                    <i data-icon="puzzle" data-size="18"></i>
+                </span>
+                <div>
+                    <h2 id="tplModalTitle" style="font-size: 1.05rem; font-weight: 800;">Community Hoster Template Studio</h2>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Create sandboxed declarative JSON hoster templates (zero Python code • routed strictly over Tor)</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-xs" onclick="closeTemplateBuilderModal()" title="Close">
+                <i data-icon="x" data-size="14"></i>
+            </button>
+        </div>
+
+        <!-- Starter Blueprint Loader & Form/JSON Mode Tabs -->
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div class="modal-tabs" style="margin-bottom: 0; padding-bottom: 0; border-bottom: none;">
+                <button type="button" id="tplTabBtn-form" class="modal-tab-btn active" onclick="switchTemplateBuilderTab('form')">
+                    <i data-icon="edit" data-size="14"></i> Guided Form
+                </button>
+                <button type="button" id="tplTabBtn-json" class="modal-tab-btn" onclick="switchTemplateBuilderTab('json')">
+                    <i data-icon="file-text" data-size="14"></i> Raw JSON Manifest
+                </button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <select id="tplPresetSelect" class="form-select" style="width: auto; min-width: 220px; padding: 5px 10px; font-size: 0.78rem;">
+                    <option value="">Load Starter Blueprint...</option>
+                </select>
+                <button type="button" class="btn btn-xs" onclick="applySelectedTemplatePreset()">Load</button>
+            </div>
+        </div>
+
+        <!-- TAB 1: GUIDED FORM -->
+        <div id="tplPane-form" class="tpl-form-grid">
+            <div class="tpl-row-3">
+                <div>
+                    <label class="form-label" for="tplFieldPluginId">Plugin ID (must start with <code>tpl_</code>)</label>
+                    <input id="tplFieldPluginId" type="text" class="form-input mono" placeholder="tpl_myhost" autocomplete="off">
+                </div>
+                <div>
+                    <label class="form-label" for="tplFieldName">Display Name</label>
+                    <input id="tplFieldName" type="text" class="form-input" placeholder="MyHoster (Community)">
+                </div>
+                <div>
+                    <label class="form-label" for="tplFieldAuthor">Author</label>
+                    <input id="tplFieldAuthor" type="text" class="form-input" placeholder="Community">
+                </div>
+            </div>
+
+            <div class="tpl-row-3">
+                <div>
+                    <label class="form-label" for="tplFieldType">Template Engine Type</label>
+                    <select id="tplFieldType" class="form-select" onchange="updateTemplateFormHints()">
+                        <option value="xfilesharing">xfilesharing (XFileSharingPro CMS)</option>
+                        <option value="yetishare">yetishare (YetiShare CMS)</option>
+                        <option value="json_api">json_api (REST JSON API)</option>
+                        <option value="html_selector">html_selector (HTML CSS / Regex)</option>
+                        <option value="direct_regex">direct_regex (Direct URL Rewrite)</option>
+                        <option value="folder_crawler">folder_crawler (Pastebin / Folder Links)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="tplFieldCategory">Category</label>
+                    <select id="tplFieldCategory" class="form-select">
+                        <option value="och">och (One-Click Hoster)</option>
+                        <option value="cloud">cloud (Cloud Storage)</option>
+                        <option value="decrypter">decrypter (Folder / Link Crawler)</option>
+                        <option value="media">media (Media Host)</option>
+                        <option value="debrid">debrid (Debrid Bridge)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" for="tplFieldPriority">Priority (1 – 94)</label>
+                    <input id="tplFieldPriority" type="number" class="form-input mono" min="1" max="94" value="85">
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label" for="tplFieldDescription">Description</label>
+                <input id="tplFieldDescription" type="text" class="form-input" placeholder="Short summary of what this hoster template supports...">
+            </div>
+
+            <div class="tpl-row-2">
+                <div>
+                    <label class="form-label" for="tplFieldDomains">Supported Domains (comma-separated)</label>
+                    <input id="tplFieldDomains" type="text" class="form-input mono" placeholder="example-host.com, dl.example-host.com">
+                </div>
+                <div>
+                    <label class="form-label" for="tplFieldUrlPattern">URL Regex Pattern (named groups like <code>(?P&lt;file_id&gt;...)</code>)</label>
+                    <input id="tplFieldUrlPattern" type="text" class="form-input mono" placeholder="^https?://(?:www\.)?example-host\.com/(?P<file_id>[A-Za-z0-9_-]+)">
+                </div>
+            </div>
+
+            <!-- Probe & Extraction Settings -->
+            <div class="legal-section-card" style="margin-bottom: 0; padding: 12px 14px;">
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-purple); margin-bottom: 8px;">Probe &amp; Download Extraction Rules</div>
+                <div class="tpl-row-2" style="margin-bottom: 8px;">
+                    <div>
+                        <label class="form-label" for="tplFieldProbeUrl">Probe / API Info URL Template (optional)</label>
+                        <input id="tplFieldProbeUrl" type="text" class="form-input mono" placeholder="https://api.example.com/v1/files/{file_id}">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldResolveUrl">Resolve / Direct Download URL Template (optional)</label>
+                        <input id="tplFieldResolveUrl" type="text" class="form-input mono" placeholder="https://api.example.com/v1/files/{file_id}/download">
+                    </div>
+                </div>
+
+                <!-- JSON API dot-paths -->
+                <div id="tplGroupJsonPaths" class="tpl-row-3" style="margin-bottom: 8px;">
+                    <div>
+                        <label class="form-label" for="tplFieldFilenamePath">JSON Filename Path</label>
+                        <input id="tplFieldFilenamePath" type="text" class="form-input mono" placeholder="data.filename">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldSizePath">JSON Size Path</label>
+                        <input id="tplFieldSizePath" type="text" class="form-input mono" placeholder="data.size_bytes">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldDownloadPath">JSON Download URL Path</label>
+                        <input id="tplFieldDownloadPath" type="text" class="form-input mono" placeholder="data.download_url">
+                    </div>
+                </div>
+
+                <!-- HTML / Crawler selectors -->
+                <div id="tplGroupHtmlSelectors" class="tpl-row-2" style="margin-bottom: 8px;">
+                    <div>
+                        <label class="form-label" for="tplFieldFilenameSel">Filename / Title CSS Selector</label>
+                        <input id="tplFieldFilenameSel" type="text" class="form-input mono" placeholder="h1.file-title, .filename">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldSizeSel">File Size CSS Selector</label>
+                        <input id="tplFieldSizeSel" type="text" class="form-input mono" placeholder=".file-size">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldDownloadSel">Download / Crawler Link CSS Selector</label>
+                        <input id="tplFieldDownloadSel" type="text" class="form-input mono" placeholder="a#downloadButton, a[href]">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldDownloadRx">Download / Crawler Link Regex (optional)</label>
+                        <input id="tplFieldDownloadRx" type="text" class="form-input mono" placeholder="https?://[^\s&quot;'<>]+\.zip">
+                    </div>
+                </div>
+
+                <div class="tpl-row-2">
+                    <div>
+                        <label class="form-label" for="tplFieldOfflineMarkers">Offline Page Markers (comma-separated)</label>
+                        <input id="tplFieldOfflineMarkers" type="text" class="form-input" placeholder="File Not Found, File removed, 404">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldPasswordMarkers">Password Markers (comma-separated)</label>
+                        <input id="tplFieldPasswordMarkers" type="text" class="form-input" placeholder="password_required, Enter password">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Optional Auth / Encrypted Vault Provider -->
+            <div class="legal-section-card" style="margin-bottom: 0; padding: 12px 14px;">
+                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-cyan); margin-bottom: 8px;">Optional Credential Vault Integration (API Key / Bearer Token)</div>
+                <div class="tpl-row-4">
+                    <div>
+                        <label class="form-label" for="tplFieldAuthProvider">Vault Provider ID</label>
+                        <input id="tplFieldAuthProvider" type="text" class="form-input mono" placeholder="tpl_myhost">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldAuthLabel">Vault Label</label>
+                        <input id="tplFieldAuthLabel" type="text" class="form-input" placeholder="MyHoster API Key">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldAuthHeader">HTTP Header Name</label>
+                        <input id="tplFieldAuthHeader" type="text" class="form-input mono" placeholder="Authorization">
+                    </div>
+                    <div>
+                        <label class="form-label" for="tplFieldAuthPrefix">Header Prefix</label>
+                        <input id="tplFieldAuthPrefix" type="text" class="form-input mono" placeholder="Bearer ">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: RAW JSON -->
+        <div id="tplPane-json" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 0.76rem; color: var(--text-muted);">Edit or paste any community <code>schema_version: 1</code> template JSON manifest:</span>
+                <button type="button" class="btn btn-xs" onclick="formatTemplateRawJson()">Format JSON</button>
+            </div>
+            <textarea id="tplRawJsonTextarea" class="form-textarea mono" rows="16" style="min-height: 320px; font-size: 0.77rem; line-height: 1.45;"></textarea>
+        </div>
+
+        <!-- LIVE DRY-RUN URL TESTER OVER TOR -->
+        <div class="tpl-tester-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                <div style="font-size: 0.8rem; font-weight: 700;">
+                    <i data-icon="zap" data-size="14"></i> Live Dry-Run URL Tester (Routed Strictly over Tor)
+                </div>
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-secondary); cursor: pointer;">
+                    <input type="checkbox" id="tplTestRunProbe" checked> Also run live Tor probe
+                </label>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input id="tplTestUrlInput" type="url" class="form-input mono" style="flex: 1; min-width: 240px;" placeholder="https://example-host.com/abc123456789/archive.zip">
+                <button type="button" id="btnTplRunTest" class="btn btn-sm btn-primary" onclick="runTemplateDryRunTest()">
+                    Test Match &amp; Probe
+                </button>
+            </div>
+            <div id="tplTestResultBox" style="display: none; margin-top: 8px;"></div>
+        </div>
+
+        <div id="tplBuilderError" class="captcha-inline-error" style="display: none; margin-top: 10px;"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+            <button type="button" class="btn btn-sm" onclick="closeTemplateBuilderModal()">Cancel</button>
+            <button type="button" id="btnTplSave" class="btn btn-primary btn-sm" onclick="saveCommunityTemplateFromModal()">
+                <i data-icon="check-circle" data-size="14"></i> Save &amp; Hot-Reload Template
+            </button>
+        </div>
+    </div>
+</div>

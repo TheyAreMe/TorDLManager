@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "plugin_id": "tpl_json_api_blueprint",
+  "name": "REST JSON API Hoster (Blueprint)",
+  "author": "TorLoader Community",
+  "version": "1.0.0",
+  "category": "och",
+  "priority": 86,
+  "template_type": "json_api",
+  "description": "Declarative blueprint for any modern hoster exposing a public or Bearer-token JSON metadata & download API.",
+  "domains": [
+    "api-host-example.invalid"
+  ],
+  "url_pattern": "^https?://(?:www\\.)?api-host-example\\.invalid/f/(?P<file_id>[A-Za-z0-9_-]{4,40})",
+  "auth": {
+    "optional": true,
+    "provider_id": "tpl_json_api_blueprint",
+    "label": "API Host Bearer Token (optional)",
+    "header_name": "Authorization",
+    "header_prefix": "Bearer "
+  },
+  "probe": {
+    "method": "GET",
+    "url_template": "https://api-host-example.invalid/api/v1/files/{file_id}",
+    "api_info_endpoint": "",
+    "filename_path": "data.filename",
+    "size_path": "data.size_bytes",
+    "download_url_path": "data.download_url",
+    "filename_selector": "",
+    "size_selector": "",
+    "download_link_selector": "",
+    "download_link_regex": "",
+    "package_title_selector": "",
+    "link_selector": "",
+    "link_regex": "",
+    "offline_status_codes": [
+      404,
+      410
+    ],
+    "offline_markers": [],
+    "password_markers": [
+      "password_required",
+      "invalid_password"
+    ]
+  },
+  "resolve": {
+    "mode": "from_probe_or_template",
+    "url_template": "https://api-host-example.invalid/api/v1/files/{file_id}/download",
+    "api_download_endpoint": "",
+    "download_url_path": "data.download_url",
+    "download_link_selector": "",
+    "download_link_regex": ""
+  }
+}

@@ -1,0 +1,29 @@
+<!-- VIEW 6: PLUGIN MANAGER -->
+<section id="view-plugins" class="spa-view">
+    <div class="section-header">
+        <div>
+            <h1 class="section-title"><i data-icon="puzzle" data-size="22"></i> Universal Plugin Manager</h1>
+            <div class="section-subtitle">One-Click Hosters, XFS &amp; YetiShare Family Engines, Multi-Hoster Debrid, Cloud Shares, yt-dlp, &amp; Community Hoster Templates</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="btnHosterCoverage" class="btn btn-sm" onclick="openCoverageModal()" title="View current vs. planned filehoster and CAPTCHA coverage">
+                <i data-icon="layers" data-size="14"></i> Hoster Coverage Overview
+            </button>
+            <button type="button" id="btnCreateTemplate" class="btn btn-primary btn-sm" style="display: none;" onclick="openTemplateBuilderModal(null)">
+                <i data-icon="plus" data-size="14"></i> Create Hoster Template
+            </button>
+            <label id="btnImportTemplateWrap" class="btn btn-sm" style="display: none; cursor: pointer;" title="Import a community .json template file">
+                <i data-icon="upload" data-size="14"></i> Import Template (.json)
+                <input type="file" accept=".json,application/json" style="display: none;" onchange="importCommunityTemplateFile(this)">
+            </label>
+            <button type="button" id="btnSyncDebridHosts" class="btn btn-sm" style="display: none;" onclick="adminSyncDebridHosts()" title="Refresh live supported domains from configured Debrid providers via Tor">
+                <i data-icon="globe" data-size="14"></i> Sync Debrid Hosts
+            </button>
+            <button type="button" id="btnReloadPlugins" class="btn btn-sm" style="display: none;" onclick="adminReloadPlugins()">
+                <i data-icon="refresh-cw" data-size="14"></i> Hot-Reload Plugins
+            </button>
+        </div>
+    </div>
+
+    <div id="pluginsGrid" class="plugins-grid"></div>
+</section>

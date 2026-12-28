@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="tlOnionStroke" x1="12" y1="8" x2="46" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="tlBadgeFill" x1="34" y1="32" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#4338ca"/>
+    </linearGradient>
+  </defs>
+  <!-- Crossed onion sprout tips -->
+  <path d="M29 14C27.5 10.5 24.5 8 22 6.5" stroke="url(#tlOnionStroke)" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M25.5 16.5C28 11.5 31.5 8.5 35.5 6.5" stroke="url(#tlOnionStroke)" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Onion outer silhouette -->
+  <path d="M28.5 14C21.5 20.5 12 27.5 12 37.5C12 46.8 19.6 53.5 29.5 53.5C39.4 53.5 47 46.8 47 37.5C47 27.5 36.5 20.5 28.5 14Z" stroke="url(#tlOnionStroke)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <!-- Onion inner layers -->
+  <path d="M28.5 18.5C22.5 24.2 18.5 30.2 18.5 37.8C18.5 44.5 22.8 49.6 28.5 52.2" stroke="url(#tlOnionStroke)" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M28.8 22.5C25.2 27.2 23.8 32.3 23.8 38C23.8 43.2 25.8 47.4 29 50.8" stroke="url(#tlOnionStroke)" stroke-width="2.2" stroke-linecap="round" opacity="0.88"/>
+  <!-- Solid download badge overlapping lower-right -->
+  <circle cx="46" cy="45" r="14.5" fill="url(#tlBadgeFill)"/>
+  <!-- Downward download arrow -->
+  <path d="M46 37.5V50.5M46 50.5L40.5 45M46 50.5L51.5 45" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>TorLoader Companion</title>
+    <style>
+        :root,
+        [data-theme="dark"] {
+            color-scheme: dark;
+            --bg-primary: #0b1120;
+            --bg-card: #151f32;
+            --bg-input: #0f172a;
+            --border-subtle: #222e42;
+            --border-medium: #2e3d55;
+            --border-focus: #6366f1;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --btn-bg: #1e293b;
+            --btn-hover: #273549;
+            --btn-text: #e2e8f0;
+            --btn-border: #334155;
+            --accent-primary: #6366f1;
+            --accent-primary-hover: #4f46e5;
+            --tab-active-bg: rgba(99, 102, 241, 0.2);
+            --tab-active-text: #eef2ff;
+            --tab-active-border: rgba(99, 102, 241, 0.45);
+            --tone-neutral-bg: rgba(148, 163, 184, 0.14);
+            --tone-neutral-text: #cbd5e1;
+            --tone-neutral-border: rgba(148, 163, 184, 0.28);
+            --tone-green-bg: rgba(16, 185, 129, 0.16);
+            --tone-green-text: #6ee7b7;
+            --tone-green-border: rgba(16, 185, 129, 0.45);
+            --tone-indigo-bg: rgba(99, 102, 241, 0.2);
+            --tone-indigo-text: #c7d2fe;
+            --tone-indigo-border: rgba(99, 102, 241, 0.5);
+            --tone-amber-bg: rgba(245, 158, 11, 0.18);
+            --tone-amber-text: #fcd34d;
+            --tone-amber-border: rgba(245, 158, 11, 0.5);
+            --tone-red-bg: rgba(248, 113, 113, 0.16);
+            --tone-red-text: #fca5a5;
+            --tone-red-border: rgba(248, 113, 113, 0.45);
+            --tone-blue-bg: rgba(96, 165, 250, 0.18);
+            --tone-blue-text: #93c5fd;
+            --progress-fill: linear-gradient(90deg, #10b981, #38bdf8);
+            --link-text: #93c5fd;
+            --shadow-card: none;
+        }
+
+        [data-theme="bright"] {
+            color-scheme: light;
+            --bg-primary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #f8fafc;
+            --border-subtle: #e2e8f0;
+            --border-medium: #cbd5e1;
+            --border-focus: #4f46e5;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+            --btn-bg: #f1f5f9;
+            --btn-hover: #e2e8f0;
+            --btn-text: #1e293b;
+            --btn-border: #cbd5e1;
+            --accent-primary: #4f46e5;
+            --accent-primary-hover: #4338ca;
+            --tab-active-bg: rgba(79, 70, 229, 0.10);
+            --tab-active-text: #4f46e5;
+            --tab-active-border: rgba(79, 70, 229, 0.28);
+            --tone-neutral-bg: rgba(100, 116, 139, 0.10);
+            --tone-neutral-text: #334155;
+            --tone-neutral-border: rgba(100, 116, 139, 0.28);
+            --tone-green-bg: rgba(5, 150, 105, 0.12);
+            --tone-green-text: #047857;
+            --tone-green-border: rgba(5, 150, 105, 0.35);
+            --tone-indigo-bg: rgba(79, 70, 229, 0.10);
+            --tone-indigo-text: #4338ca;
+            --tone-indigo-border: rgba(79, 70, 229, 0.32);
+            --tone-amber-bg: rgba(217, 119, 6, 0.12);
+            --tone-amber-text: #b45309;
+            --tone-amber-border: rgba(217, 119, 6, 0.35);
+            --tone-red-bg: rgba(220, 38, 38, 0.10);
+            --tone-red-text: #b91c1c;
+            --tone-red-border: rgba(220, 38, 38, 0.32);
+            --tone-blue-bg: rgba(37, 99, 235, 0.10);
+            --tone-blue-text: #1d4ed8;
+            --progress-fill: linear-gradient(90deg, #4f46e5, #059669);
+            --link-text: #4f46e5;
+            --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            width: 324px;
+            margin: 0;
+            padding: 12px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: system-ui, -apple-system, sans-serif;
+            font-size: 12px;
+            overflow-x: hidden;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-bottom: 9px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .hdr-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .hdr-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .hdr img { width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0; }
+        .hdr h1 { margin: 0; font-size: 13px; font-weight: 800; white-space: nowrap; }
+
+        .theme-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border-radius: 6px;
+            background: var(--btn-bg);
+            color: var(--text-secondary);
+            border: 1px solid var(--btn-border);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .theme-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
+        .theme-btn svg { width: 13px; height: 13px; display: block; }
+        [data-theme="dark"] .theme-btn .icon-moon { display: none; }
+        [data-theme="bright"] .theme-btn .icon-sun { display: none; }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            background: var(--tone-neutral-bg);
+            color: var(--tone-neutral-text);
+            border: 1px solid var(--tone-neutral-border);
+            flex-shrink: 0;
+        }
+        .status-pill.is-green { background: var(--tone-green-bg); color: var(--tone-green-text); border-color: var(--tone-green-border); }
+        .status-pill.is-indigo { background: var(--tone-indigo-bg); color: var(--tone-indigo-text); border-color: var(--tone-indigo-border); }
+        .status-pill.is-amber { background: var(--tone-amber-bg); color: var(--tone-amber-text); border-color: var(--tone-amber-border); }
+        .status-pill.is-red { background: var(--tone-red-bg); color: var(--tone-red-text); border-color: var(--tone-red-border); }
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+        .tabs {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 4px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 3px;
+            margin-bottom: 10px;
+        }
+        .tab-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 5px 6px;
+            cursor: pointer;
+        }
+        .tab-btn:hover:not(.active) { color: var(--text-primary); }
+        .tab-btn.active {
+            background: var(--tab-active-bg);
+            color: var(--tab-active-text);
+            border-color: var(--tab-active-border);
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-medium);
+            border-radius: 9px;
+            padding: 10px;
+            margin-bottom: 8px;
+            box-shadow: var(--shadow-card);
+        }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .field { margin-bottom: 8px; }
+        label { display: block; font-size: 10.5px; color: var(--text-muted); margin-bottom: 3px; }
+        .check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+        input[type="text"], input[type="password"], input[type="number"], textarea {
+            width: 100%;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            border: 1px solid var(--border-medium);
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-family: ui-monospace, monospace;
+            font-size: 11.5px;
+        }
+        input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 0.85; }
+        textarea { resize: vertical; min-height: 62px; }
+        input:focus, textarea:focus { outline: none; border-color: var(--border-focus); }
+        input[type="checkbox"] {
+            accent-color: var(--accent-primary);
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            cursor: pointer;
+        }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+        .grid-proxy { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-top: 8px; }
+
+        .btn {
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            border: 1px solid var(--btn-border);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn:hover { background: var(--btn-hover); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-xs { padding: 2px 6px; font-size: 10.5px; border-radius: 5px; }
+        .btn-primary { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
+        .btn-primary:hover { background: var(--accent-primary-hover); }
+        .btn-green { background: var(--tone-green-bg); color: var(--tone-green-text); border-color: var(--tone-green-border); }
+        .btn-amber { background: var(--tone-amber-bg); color: var(--tone-amber-text); border-color: var(--tone-amber-border); }
+        .btn-danger { background: var(--tone-red-bg); color: var(--tone-red-text); border-color: var(--tone-red-border); }
+
+        .status-line {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.35;
+            word-break: break-word;
+            margin-top: 6px;
+        }
+        .status-line.is-ok { color: var(--tone-green-text); }
+        .status-line.is-err { color: var(--tone-red-text); }
+        .proxy-status {
+            padding-bottom: 8px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-top: 0;
+        }
+
+        .tor-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 11px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-medium);
+            margin-bottom: 8px;
+            box-shadow: var(--shadow-card);
+        }
+        .tor-bar-main { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tor-bar-meta { font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+
+        .server-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 10.5px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .server-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .queue-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 224px;
+            overflow-y: auto;
+            margin-bottom: 8px;
+        }
+        .pkg-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 8px 9px;
+            box-shadow: var(--shadow-card);
+        }
+        .pkg-card.is-attn { border-color: var(--tone-amber-border); }
+        .pkg-name {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+            flex: 1;
+        }
+        .pkg-tag {
+            font-size: 9.5px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .tag-green { background: var(--tone-green-bg); color: var(--tone-green-text); }
+        .tag-amber { background: var(--tone-amber-bg); color: var(--tone-amber-text); }
+        .tag-red { background: var(--tone-red-bg); color: var(--tone-red-text); }
+        .tag-blue { background: var(--tone-blue-bg); color: var(--tone-blue-text); }
+
+        .progress-track {
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            overflow: hidden;
+            margin: 6px 0 5px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: var(--progress-fill);
+        }
+        .pkg-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-family: ui-monospace, monospace;
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+        .pkg-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .empty-box {
+            text-align: center;
+            padding: 16px 10px;
+            color: var(--text-muted);
+            font-size: 11px;
+            background: var(--bg-card);
+            border: 1px dashed var(--border-medium);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .empty-box.is-err { color: var(--tone-red-text); }
+        .footer-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 10.5px;
+            color: var(--text-muted);
+        }
+        .link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            color: var(--link-text);
+            font-size: 10.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .link-btn:hover { text-decoration: underline; }
+        .link-btn.is-danger { color: var(--tone-red-text); }
+        .proxy-mini { font-weight: 500; color: var(--text-muted); }
+        details.proxy-collapse summary {
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 2px 0;
+        }
+        details.proxy-collapse[open] summary {
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+    </style>
+</head>
+<body>
+    <div class="hdr">
+        <div class="hdr-left">
+            <img src="icons/icon48.png" alt="TorLoader">
+            <h1>TorLoader</h1>
+        </div>
+        <div class="hdr-right">
+            <span id="statusPill" class="status-pill"><span class="status-dot"></span><span id="statusPillText">Idle</span></span>
+            <button type="button" id="btnThemeToggle" class="theme-btn" title="Switch to bright mode" aria-label="Switch to bright mode">
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                </svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- SIGNED OUT VIEW -->
+    <div id="loggedOutView">
+        <form id="loginForm" class="card">
+            <div class="field">
+                <label for="loginServerUrl">Server URL / IP</label>
+                <input type="text" id="loginServerUrl" placeholder="https://192.168.1.10:5443" required autocomplete="off">
+            </div>
+            <div class="grid-2 field">
+                <div>
+                    <label for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" placeholder="admin" required autocomplete="username">
+                </div>
+                <div>
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" placeholder="••••••" required autocomplete="current-password">
+                </div>
+            </div>
+            <div class="row">
+                <button type="button" id="btnOpenLoginServer" class="btn btn-xs" style="display:none;">Open Server</button>
+                <button type="submit" id="btnLoginSubmit" class="btn btn-primary" style="margin-left:auto;">Sign In</button>
+            </div>
+            <div id="loginStatusMsg" class="status-line" style="display:none;"></div>
+        </form>
+
+        <details class="card proxy-collapse">
+            <summary><span>Tor Proxy</span><span id="proxySummaryMini" class="proxy-mini">Direct</span></summary>
+            <div id="proxyMountOut"></div>
+        </details>
+    </div>
+
+    <!-- SIGNED IN VIEW -->
+    <div id="loggedInView" style="display:none;">
+        <div class="tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="status">Status</button>
+            <button type="button" class="tab-btn" data-tab="add">Add Links</button>
+            <button type="button" class="tab-btn" data-tab="proxy">Proxy</button>
+        </div>
+
+        <!-- TAB: STATUS -->
+        <div id="tabStatus">
+            <div class="server-line">
+                <span id="remoteIdentity">—</span>
+                <button type="button" id="btnRefreshStatus" class="btn btn-xs" title="Refresh status">↻</button>
+            </div>
+            <div class="tor-bar">
+                <span id="torBarText" class="tor-bar-main">Tor: —</span>
+                <span id="torBarMeta" class="tor-bar-meta">0 B/s</span>
+            </div>
+            <div id="queueList" class="queue-list"></div>
+            <div class="footer-row">
+                <span id="stagedFooter">0 staged</span>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <button type="button" id="btnOpenWebUi" class="link-btn">Open Web UI</button>
+                    <button type="button" id="btnLogout" class="link-btn is-danger">Sign Out</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: ADD LINKS -->
+        <div id="tabAdd" style="display:none;">
+            <form id="addLinksForm" class="card" style="margin-bottom:0;">
+                <div class="field">
+                    <label for="addUrlsInput">Links or text block</label>
+                    <textarea id="addUrlsInput" placeholder="https://..." required></textarea>
+                </div>
+                <div class="grid-2 field">
+                    <div>
+                        <label for="addPkgInput">Package (optional)</label>
+                        <input type="text" id="addPkgInput" placeholder="Auto">
+                    </div>
+                    <div>
+                        <label for="addPwInput">Password (optional)</label>
+                        <input type="password" id="addPwInput" placeholder="Optional">
+                    </div>
+                </div>
+                <div class="row" style="margin-bottom:8px;">
+                    <label class="check-label">
+                        <input type="checkbox" id="addDeepScan">
+                        <span>Deep-scan webpage</span>
+                    </label>
+                </div>
+                <div class="row">
+                    <button type="button" id="btnStageLinks" class="btn" style="flex:1;">Stage</button>
+                    <button type="button" id="btnStartLinks" class="btn btn-primary" style="flex:1;">Download Now</button>
+                </div>
+                <div id="addStatusMsg" class="status-line" style="display:none;"></div>
+            </form>
+        </div>
+
+        <!-- TAB: PROXY -->
+        <div id="tabProxy" style="display:none;">
+            <div class="card" id="proxyMountIn" style="margin-bottom:8px;"></div>
+            <div class="card" style="margin-bottom:0;">
+                <div class="row" title="Show browser notifications for CAPTCHAs, errors, and completed downloads">
+                    <span style="font-weight:700;">Desktop Alerts</span>
+                    <input type="checkbox" id="notifsEnabled" checked>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reusable Proxy Controls Node (mounted into loggedOutView or tabProxy) -->
+    <div id="proxyControlsNode" style="display:none;">
+        <div id="statusMsg" class="status-line proxy-status">Direct browsing active</div>
+        <div class="row" title="Routes all external popup traffic through Tor SOCKS5 while open; restores automatically on close.">
+            <span style="font-weight:700;">Tor Proxy</span>
+            <input type="checkbox" id="torEnabled" checked>
+        </div>
+        <div class="grid-proxy">
+            <div>
+                <label for="torHost">SOCKS5 Host</label>
+                <input type="text" id="torHost" placeholder="Auto">
+            </div>
+            <div>
+                <label for="torPort">Port</label>
+                <input type="number" id="torPort" placeholder="9052" min="1" max="65535">
+            </div>
+        </div>
+        <div class="row" style="margin-top:9px;">
+            <button type="button" class="btn" id="btnResetProxy">Reset Proxy</button>
+            <button type="button" class="btn btn-primary" id="btnSave">Save</button>
+        </div>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+<!-- VIEW 4: TRANSFERS / SFTP -->
+<section id="view-transfers" class="spa-view">
+    <div class="section-header">
+        <div>
+            <h1 class="section-title"><i data-icon="arrow-left-right" data-size="22"></i> Completed Vault &amp; SFTP /
+                FTP Commander</h1>
+            <div class="section-subtitle">Configure remote SFTP/SSH, FTPS, or FTP connection on top &bull; Manage local
+                Vault (left) &amp; remote filesystem (right) below</div>
+        </div>
+        <div id="vaultQuotaPill" class="badge-pill badge-blue" style="font-size: 0.78rem; padding: 6px 12px;">Vault: 0
+            MB used</div>
+    </div>
+
+    <!-- 1. TOP BLOCK: REMOTE SERVER (SFTP / SSH / FTPS / FTP) CONNECTION & FAVOURITES -->
+    <div class="glass-card" style="padding: 16px 18px; margin-bottom: 16px;">
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="font-weight: 800; font-size: 0.96rem; display: flex; align-items: center; gap: 8px;">
+                <i data-icon="server" data-size="17"></i>
+                <span>Remote Server (SFTP / SSH / FTPS / FTP)</span>
+            </div>
+            <div id="sftpRoutingBadge" class="transport-badge transport-tor">
+                <span>🧅 Traffic is routed through Tor</span>
+            </div>
+        </div>
+
+        <!-- 1-Click Favourite SFTP Targets Bar -->
+        <div class="fav-targets-bar">
+            <span
+                style="font-size: 0.74rem; font-weight: 700; color: var(--accent-amber); display: inline-flex; align-items: center; gap: 4px;">
+                ★ Favourites:
+            </span>
+            <div id="sftpFavouritesChips" style="display: flex; gap: 6px; flex-wrap: wrap; flex: 1;">
+                <span style="font-size: 0.74rem; color: var(--text-muted);">None saved yet — enter host below &amp;
+                    click ★ Save Favourite</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <select id="sftpProfileSelect" class="form-select sftp-profile-select"
+                    onchange="onSelectTransferProfile()">
+                    <option value="">-- Ad-Hoc Connection / Select Favourite --</option>
+                </select>
+                <label
+                    style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--text-secondary); cursor: pointer;"
+                    title="Automatically connect to this favourite target on page open">
+                    <input type="checkbox" id="sftpAutoConnectChk"> Auto-connect
+                </label>
+                <button type="button" class="btn btn-xs"
+                    style="border-color: rgba(245, 158, 11, 0.5); color: var(--accent-amber);"
+                    onclick="saveCurrentTransferProfile()" title="Save or update encrypted Favourite SFTP Target">
+                    ★ Save Favourite
+                </button>
+                <button type="button" id="btnDeleteProfile" class="btn btn-xs btn-danger" style="display: none;"
+                    onclick="deleteSelectedTransferProfile()">Delete</button>
+            </div>
+        </div>
+
+        <!-- Compact Horizontal Connection Bar -->
+        <div class="sftp-top-form-grid">
+            <select id="sftpProtocol" class="form-select" onchange="onSftpProtocolChange()">
+                <option value="sftp">SFTP / SSH</option>
+                <option value="ftps">FTPS (TLS)</option>
+                <option value="ftp">FTP</option>
+            </select>
+            <input type="text" id="sftpHost" class="form-input" placeholder="Host / IP / .onion"
+                oninput="previewSftpRouting(this.value)">
+            <input type="number" id="sftpPort" class="form-input mono" value="22" placeholder="Port">
+            <input type="text" id="sftpUsername" class="form-input" placeholder="Username">
+            <select id="sftpAuthType" class="form-select" onchange="toggleSftpKeyField()">
+                <option value="password">Password</option>
+                <option value="private_key">SSH Key</option>
+            </select>
+            <input type="password" id="sftpPassword" class="form-input" placeholder="Password / Key Passphrase">
+            <input type="text" id="sftpRemotePath" class="form-input mono" value="."
+                placeholder="Remote folder (. = home)">
+            <div class="sftp-connect-actions">
+                <button type="button" class="btn btn-primary btn-sm" style="white-space: nowrap; height: 37px;"
+                    onclick="connectAndListRemote()">
+                    <i data-icon="globe" data-size="14"></i> Connect
+                </button>
+                <button type="button" id="btnSftpDisconnect" class="btn btn-sm btn-danger"
+                    style="display: none; height: 37px;" onclick="disconnectRemoteSession()"
+                    title="Disconnect remote session">
+                    Disconnect
+                </button>
+            </div>
+        </div>
+
+        <div id="sftpKeyWrap" style="display: none; margin-top: 8px;">
+            <textarea id="sftpPrivateKey" class="form-textarea mono" style="min-height: 60px; font-size: 0.75rem;"
+                placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
+        </div>
+    </div>
+
+    <!-- 2. MIDDLE DUAL-PANE FILESYSTEM GRID (FIXED NON-JUMPING HEIGHTS: VAULT LEFT | REMOTE RIGHT) -->
+    <div class="commander-grid">
+        <!-- LEFT PANE: LOCAL COMPLETED VAULT -->
+        <div class="commander-pane glass-card">
+            <div class="pane-header">
+                <div
+                    style="font-weight: 800; font-size: 0.93rem; display: flex; align-items: center; gap: 7px; min-width: 0;">
+                    <i data-icon="hard-drive" data-size="16"></i>
+                    <span id="vaultPaneTitle"
+                        style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Local Completed Files
+                        Vault</span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                    <button type="button" class="btn btn-xs" onclick="promptVaultMkdir()" title="New Subfolder"><i
+                            data-icon="folder-plus" data-size="13"></i> New Folder</button>
+                    <button type="button" class="btn btn-xs" onclick="loadVaultDirectory(window.TL.vaultPath)"
+                        title="Refresh Vault"><i data-icon="refresh-cw" data-size="13"></i></button>
+                </div>
+            </div>
+
+            <div id="vaultBreadcrumbs" class="breadcrumb-bar">/</div>
+
+            <div id="vaultSelectionBar" class="commander-sel-bar" style="display: none;">
+                <span id="vaultSelCount" class="mono" style="font-weight: 700; font-size: 0.75rem;">0 selected</span>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-xs btn-primary" onclick="sendSelectedVaultItems()"
+                        title="Upload all selected items to the connected remote folder">Send Selected &rarr;</button>
+                    <button type="button" class="btn btn-xs" onclick="downloadSelectedVaultItems()"
+                        title="Download selected items to your device">Download</button>
+                    <button type="button" class="btn btn-xs btn-danger" onclick="deleteSelectedVaultItems()"
+                        title="Permanently delete selected items from Vault">Delete</button>
+                    <button type="button" class="btn btn-xs" onclick="clearVaultSelection()"
+                        title="Clear selection">&times;</button>
+                </div>
+            </div>
+
+            <div class="file-list-box">
+                <table class="data-table commander-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th class="vault-col-size" style="width: 92px;">Size</th>
+                            <th class="vault-col-actions" style="width: 190px; text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vaultTableBody">
+                        <tr>
+                            <td colspan="3" class="empty-state">Your completed downloads vault is empty.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="commander-pane-footer">
+                <span id="vaultPaneCounts" class="mono">0 folders &bull; 0 files</span>
+            </div>
+        </div>
+
+        <!-- RIGHT PANE: REMOTE SERVER FILESYSTEM -->
+        <div class="commander-pane glass-card">
+            <div class="pane-header">
+                <div
+                    style="font-weight: 800; font-size: 0.93rem; display: flex; align-items: center; gap: 7px; min-width: 0;">
+                    <i data-icon="folder" data-size="16"></i>
+                    <span>Remote Server Filesystem</span>
+                    <span id="remoteConnStatusDot" class="badge-pill" style="font-size: 0.68rem;">Offline</span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-shrink: 0;">
+                    <button type="button" class="btn btn-xs" onclick="promptRemoteMkdir()"
+                        title="Create New Remote Folder">
+                        <i data-icon="folder-plus" data-size="13"></i> New Folder
+                    </button>
+                    <button type="button" class="btn btn-xs" onclick="refreshRemoteDirectory()"
+                        title="Refresh Current Remote Directory">
+                        <i data-icon="refresh-cw" data-size="13"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="breadcrumb-bar mono" id="remotePathDisplay" style="color: var(--text-secondary);">Not connected
+            </div>
+
+            <div class="remote-filter-bar">
+                <input type="search" id="remoteSearchFilter" class="form-input remote-filter-input"
+                    placeholder="Filter folders &amp; filenames..." oninput="renderRemoteEntries()"
+                    aria-label="Filter remote folders and filenames">
+                <select id="remoteEntryTypeFilter" class="form-select remote-filter-select"
+                    onchange="renderRemoteEntries()" aria-label="Filter remote entry type">
+                    <option value="all">All</option>
+                    <option value="dirs">Folders</option>
+                    <option value="files">Files</option>
+                </select>
+                <span id="remoteFilterCount" class="badge-pill mono" style="display: none; font-size: 0.68rem;"></span>
+                <button type="button" id="btnRemoteFilterClear" class="btn btn-xs" style="display: none;"
+                    onclick="clearRemoteFilter()" title="Clear remote filter">&times;</button>
+            </div>
+
+            <div id="remoteSelectionBar" class="commander-sel-bar" style="display: none;">
+                <span id="remoteSelCount" class="mono" style="font-weight: 700; font-size: 0.75rem;">0 selected</span>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-xs" onclick="copySelectedRemotePaths()"
+                        title="Copy selected remote paths">Copy Paths</button>
+                    <button type="button" class="btn btn-xs" onclick="clearRemoteSelection()"
+                        title="Clear selection">&times;</button>
+                </div>
+            </div>
+
+            <div class="file-list-box file-list-box-remote">
+                <table class="data-table commander-table">
+                    <thead>
+                        <tr>
+                            <th>Remote Entry</th>
+                            <th style="width: 100px; text-align: right;">Size</th>
+                        </tr>
+                    </thead>
+                    <tbody id="remoteTableBody">
+                        <tr>
+                            <td colspan="2" class="empty-state">Connect to a remote server in the top panel, then click
+                                <strong>Send &rarr;</strong> on any Vault item.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="commander-pane-footer">
+                <span id="remotePaneCounts" class="mono">Offline</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. BOTTOM BLOCK: REMOTE SFTP / FTP TRANSFER QUEUE & NETWORK PROTECTION LOG -->
+    <div class="glass-card" style="padding: 14px 16px; margin-top: 16px;">
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+            <h3 style="font-size: 0.9rem; font-weight: 800;">Remote SFTP / FTP Transfer Queue &amp; Network Protection
+                Log</h3>
+            <button type="button" class="btn btn-xs" style="flex-shrink: 0;" onclick="clearFinishedTransferJobs()">Clear
+                Finished</button>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table transfer-jobs-table">
+                <thead>
+                    <tr>
+                        <th>Local Item</th>
+                        <th>Remote Target</th>
+                        <th>Network Protection</th>
+                        <th>Progress</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="transferJobsTableBody">
+                    <tr>
+                        <td colspan="6" class="empty-state" style="padding: 14px;">No remote transfers queued.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 4. BOTTOM BLOCK: POST-DOWNLOAD AUTOMATION RULES & ERROR LOG -->
+    <div class="glass-card" id="transferRulesCard" style="padding: 16px 18px; margin-top: 16px;">
+        <div class="tr-rules-header">
+            <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="font-size: 0.94rem; font-weight: 800;">Post-Download Automation Rules</h3>
+                    <button type="button" id="trRulesErrorCountBadge" class="badge-pill badge-red"
+                        style="display: none; cursor: pointer;" onclick="filterTransferRuleLogs('error')"
+                        title="Show recent automation errors">0 Errors</button>
+                </div>
+                <div class="section-subtitle" style="margin-top: 2px;">
+                    Automatically transfer finished downloads or packages to a saved SFTP / FTPS / FTP server. Multiple
+                    rules can run in parallel; optional Vault deletion waits until every matching transfer verifies.
+                </div>
+            </div>
+            <button type="button" class="btn btn-xs" onclick="loadTransferRules(); loadTransferRuleLogs();">
+                <i data-icon="refresh-cw" data-size="13"></i> Refresh
+            </button>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom: 14px;">
+            <table class="data-table transfer-rules-table">
+                <thead>
+                    <tr>
+                        <th>Rule</th>
+                        <th>Trigger</th>
+                        <th>Action</th>
+                        <th>Runs</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Controls</th>
+                    </tr>
+                </thead>
+                <tbody id="transferRulesTableBody">
+                    <tr>
+                        <td colspan="6" class="empty-state" style="padding: 14px;">No automation rules configured yet.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Inline Add / Edit Rule Form -->
+        <form id="trRuleForm" class="tr-rule-form-wrap" onsubmit="submitTransferRuleForm(event)">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                <div id="trRuleFormTitle" style="font-size: 0.84rem; font-weight: 800;">Add Automation Rule</div>
+                <span id="trRuleNoProfilesHint" class="badge-pill badge-amber"
+                    style="display: none; font-size: 0.7rem;">Save a ★ Favourite server above first</span>
+            </div>
+            <input type="hidden" id="trRuleEditId" value="">
+
+            <div class="tr-rule-form-grid">
+                <div class="tr-field">
+                    <label for="trRuleName">Rule Name</label>
+                    <input type="text" id="trRuleName" class="form-input" placeholder="e.g. Move MKVs to NAS"
+                        maxlength="140" required>
+                </div>
+                <div class="tr-field">
+                    <label for="trRuleScope">Trigger Scope</label>
+                    <select id="trRuleScope" class="form-select" onchange="syncTransferRuleScopeFields()">
+                        <option value="item">Single Download (Item)</option>
+                        <option value="package">Whole Package</option>
+                    </select>
+                </div>
+                <div class="tr-field">
+                    <label for="trRuleProfileSelect">Target Remote Server</label>
+                    <select id="trRuleProfileSelect" class="form-select" required>
+                        <option value="">-- Select Saved Favourite --</option>
+                    </select>
+                </div>
+                <div class="tr-field">
+                    <label for="trRuleRemoteDir">Remote Folder</label>
+                    <div style="display: flex; gap: 5px;">
+                        <input type="text" id="trRuleRemoteDir" class="form-input mono" value="/"
+                            placeholder="/incoming/media" style="min-width: 0; flex: 1;">
+                        <button type="button" class="btn btn-xs" onclick="useCurrentRemoteDirForRule()"
+                            title="Use currently open remote directory" style="white-space: nowrap;">Use
+                            Current</button>
+                    </div>
+                </div>
+                <div class="tr-field tr-field-sm">
+                    <label for="trRulePriority">Priority</label>
+                    <input type="number" id="trRulePriority" class="form-input mono" value="100" min="0" max="9999"
+                        title="Lower number executes first">
+                </div>
+            </div>
+
+            <div class="tr-rule-form-grid tr-rule-cond-grid" style="margin-top: 8px;">
+                <div class="tr-field">
+                    <label for="trRuleCategory">File Category <span class="tr-item-only-hint">(Item)</span></label>
+                    <select id="trRuleCategory" class="form-select">
+                        <option value="">Any file type</option>
+                        <option value="video">Video</option>
+                        <option value="archive">Archive</option>
+                        <option value="audio">Audio</option>
+                        <option value="image">Image</option>
+                        <option value="document">Document</option>
+                        <option value="executable">Executable / ISO</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="tr-field">
+                    <label for="trRuleFilenamePattern">Filename Pattern <span
+                            class="tr-item-only-hint">(Glob/Regex)</span></label>
+                    <input type="text" id="trRuleFilenamePattern" class="form-input mono"
+                        placeholder="e.g. *.mkv or \.part1\.rar$" maxlength="255">
+                </div>
+                <div class="tr-field">
+                    <label for="trRulePackagePattern">Package Pattern (Glob/Regex)</label>
+                    <input type="text" id="trRulePackagePattern" class="form-input mono"
+                        placeholder="Optional package name filter" maxlength="255">
+                </div>
+                <div class="tr-field tr-field-sm">
+                    <label for="trRuleMinMb">Min Size (MB)</label>
+                    <input type="number" id="trRuleMinMb" class="form-input mono" min="0" step="1" placeholder="Any">
+                </div>
+                <div class="tr-field tr-field-sm">
+                    <label for="trRuleMaxMb">Max Size (MB)</label>
+                    <input type="number" id="trRuleMaxMb" class="form-input mono" min="0" step="1" placeholder="Any">
+                </div>
+            </div>
+
+            <div class="tr-rule-options-row">
+                <label class="tr-rule-check">
+                    <input type="checkbox" id="trRulePreserveSubfolder">
+                    <span>Preserve Vault subfolder</span>
+                </label>
+                <label class="tr-rule-check" style="color: var(--accent-amber);">
+                    <input type="checkbox" id="trRuleDeleteAfter">
+                    <span>Delete original file in Vault after all matching uploads verify</span>
+                </label>
+                <label class="tr-rule-check">
+                    <input type="checkbox" id="trRuleCleanupEmpty" checked>
+                    <span>Remove emptied Vault subfolder</span>
+                </label>
+                <label class="tr-rule-check">
+                    <input type="checkbox" id="trRuleEnabled" checked>
+                    <span>Rule enabled</span>
+                </label>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
+                <button type="submit" id="btnTrRuleSubmit" class="btn btn-primary btn-sm">+ Add Automation Rule</button>
+                <button type="button" id="btnTrRuleCancel" class="btn btn-sm" style="display: none;"
+                    onclick="resetTransferRuleForm()">Cancel Edit</button>
+            </div>
+        </form>
+
+        <!-- Compact Persistent Automation Activity & Error Log -->
+        <div class="tr-rule-log-panel" id="trRuleLogPanel">
+            <div class="tr-rule-log-header">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="font-size: 0.82rem; font-weight: 800;">Automation Activity &amp; Error Log</span>
+                    <span id="trRuleLogTotalBadge" class="badge-pill" style="font-size: 0.68rem;">0</span>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <button type="button" id="btnTrLogAll" class="btn btn-xs btn-primary"
+                        onclick="filterTransferRuleLogs('all')">All</button>
+                    <button type="button" id="btnTrLogErrors" class="btn btn-xs"
+                        onclick="filterTransferRuleLogs('error')">Errors Only</button>
+                    <button type="button" class="btn btn-xs" onclick="clearTransferRuleLogs()">Clear Log</button>
+                </div>
+            </div>
+            <div class="tr-rule-log-scroll">
+                <table class="data-table tr-rule-log-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 120px;">Time</th>
+                            <th style="width: 72px;">Level</th>
+                            <th style="width: 150px;">Rule</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trRuleLogsTableBody">
+                        <tr>
+                            <td colspan="4" class="empty-state" style="padding: 12px;">No automation activity logged
+                                yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>

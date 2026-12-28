@@ -1,0 +1,151 @@
+<!-- TorLoader Legal Notice, Impressum, Privacy & Attributions Modal + Official Donation Overlays -->
+<div id="legalModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Impressum and Legal Compliance Hub">
+    <div class="modal-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="badge-pill badge-amber" style="padding: 6px 8px;"><i data-icon="scale" data-size="16"></i></span>
+                <div>
+                    <h2 style="font-size: 1.08rem; font-weight: 800;">Impressum &amp; Legal Compliance Hub</h2>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Statutory disclosure, exclusion of liability, privacy architecture, and open-source attributions</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeLegalModal()" title="Close"><i data-icon="x" data-size="15"></i></button>
+        </div>
+
+        <div class="modal-tabs">
+            <button type="button" id="legalTabBtn-impressum" class="modal-tab-btn active" onclick="switchLegalTab('impressum')">
+                <i data-icon="scale" data-size="13"></i> Impressum
+            </button>
+            <button type="button" id="legalTabBtn-disclaimer" class="modal-tab-btn" onclick="switchLegalTab('disclaimer')">
+                <i data-icon="shield-alert" data-size="13"></i> Liability Disclaimer
+            </button>
+            <button type="button" id="legalTabBtn-privacy" class="modal-tab-btn" onclick="switchLegalTab('privacy')">
+                <i data-icon="lock" data-size="13"></i> Privacy &amp; Tor OpSec
+            </button>
+            <button type="button" id="legalTabBtn-attributions" class="modal-tab-btn" onclick="switchLegalTab('attributions')">
+                <i data-icon="layers" data-size="13"></i> Attributions
+            </button>
+            <button type="button" id="legalTabBtn-license" class="modal-tab-btn" onclick="switchLegalTab('license')">
+                <i data-icon="file-text" data-size="13"></i> MIT License
+            </button>
+        </div>
+
+        <!-- TAB 1: IMPRESSUM -->
+        <div id="legalPane-impressum" class="legal-pane">
+            <div class="legal-section-card">
+                <h3><i data-icon="server" data-size="15"></i> 1. Angaben gemäß § 5 TMG / Statutory Disclosure</h3>
+                <p>
+                    <strong>Project Name:</strong> TorLoader &bull; Self-Hosted Web Download Manager over Tor<br>
+                    <strong>Nature of Software:</strong> Open-Source Self-Hosted Network Transfer &amp; Queue Utility<br>
+                    <strong>Lead Maintainer / Developer:</strong> TheyAreMe &amp; Open Source Contributors<br>
+                    <strong>Public Repository:</strong> <span class="mono" style="color: var(--accent-cyan);">https://github.com/TheyAreMe/torloader</span><br>
+                    <strong>Contact / Inquiries:</strong> Submit an issue via the official GitHub repository
+                </p>
+            </div>
+            <div class="legal-section-card">
+                <h3><i data-icon="hard-drive" data-size="15"></i> 2. Self-Hosted Operation &amp; Instance Responsibility (§ 55 Abs. 2 RStV)</h3>
+                <p>
+                    TorLoader is distributed solely as self-hosted client/server open-source software. All download queues, Tor daemon circuits, SFTP/FTP connections, and user accounts run exclusively on infrastructure controlled by the deploying administrator, who bears sole responsibility for instance operation and content.
+                </p>
+            </div>
+        </div>
+
+        <!-- TAB 2: LIABILITY DISCLAIMER -->
+        <div id="legalPane-disclaimer" class="legal-pane" style="display: none;">
+            <div class="legal-section-card" style="border-color: rgba(239, 68, 68, 0.45);">
+                <h3 style="color: var(--accent-red);"><i data-icon="shield-alert" data-size="16"></i> Total Exclusion of Liability &amp; Lawful Use Mandate</h3>
+                <p>
+                    <strong>THE AUTHORS, MAINTAINERS, AND CONTRIBUTORS OF TORLOADER EXPRESSLY DISCLAIM ALL LIABILITY FOR ANY DIRECT, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, DATA LOSS, NETWORK EXPOSURE, OR LEGAL CLAIMS ARISING FROM THE DEPLOYMENT OR USE OF THIS SOFTWARE.</strong>
+                </p>
+            </div>
+            <div class="legal-section-card">
+                <h3>1. Lawful Content &amp; Copyright Compliance</h3>
+                <p>
+                    TorLoader is engineered strictly for lawful transfers such as open-source operating system images, academic datasets, Nextcloud/WebDAV team shares, and media for which the user holds legal download rights. Users are solely responsible for complying with applicable copyright laws and third-party terms of service.
+                </p>
+            </div>
+            <div class="legal-section-card">
+                <h3>2. Network Anonymity &amp; Transport Notice</h3>
+                <p>
+                    While TorLoader implements SOCKS5h remote-DNS proxying, per-package stream isolation, active RAG probes, and a Strict Tor Kill-Switch, operational anonymity depends on host OS firewalling, Tor daemon health, and user choices (such as direct LAN SFTP transfers or Admin Clearnet Override). Always verify the live transport badge on every transfer.
+                </p>
+            </div>
+        </div>
+
+        <!-- TAB 3: PRIVACY & DATA SECURITY -->
+        <div id="legalPane-privacy" class="legal-pane" style="display: none;">
+            <div class="legal-section-card">
+                <h3><i data-icon="shield-check" data-size="15"></i> 1. Zero Telemetry &amp; Sovereign Local Storage</h3>
+                <p>
+                    TorLoader includes zero analytics, zero tracking scripts, and locally bundled UI icons/styles. Account credentials use salted Werkzeug password hashes, while saved SFTP profiles, Debrid tokens, and link passwords are encrypted at rest via Fernet (AES-128-CBC + HMAC-SHA256) in your local SQLite database (<span class="mono">instance/torloader.db</span>).
+                </p>
+            </div>
+            <div class="legal-section-card">
+                <h3><i data-icon="lock" data-size="15"></i> 2. Multi-User Isolation &amp; DNS-Leak Prevention</h3>
+                <p>
+                    Each user operates inside a strictly sandboxed directory (<span class="mono">storage/downloads/&lt;username&gt;/</span>). Outbound Tor sessions enforce <span class="mono">socks5h://</span> so both TCP streams and DNS hostname lookups traverse the Tor circuit.
+                </p>
+            </div>
+        </div>
+
+        <!-- TAB 4: ATTRIBUTIONS -->
+        <div id="legalPane-attributions" class="legal-pane" style="display: none;">
+            <div class="legal-section-card">
+                <h3><i data-icon="layers" data-size="15"></i> Open-Source Libraries &amp; Core Technologies</h3>
+                <p>TorLoader gratefully acknowledges the following open-source projects:</p>
+                <div class="attribution-grid">
+                    <div class="attribution-item"><strong>The Tor Project, Stem &amp; Onionoo</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD / LGPL-3.0 • Anonymizing overlay network, Python controller &amp; relay directory API</div></div>
+                    <div class="attribution-item"><strong>Natural Earth</strong><div style="font-size:0.74rem;color:var(--text-muted);">Public Domain / CC0 • 110m Admin-0 world map geometry &amp; country centroids (GeoJS / ipapi.co fallback)</div></div>
+                    <div class="attribution-item"><strong>Flask Ecosystem</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD-3-Clause / MIT • Flask, Werkzeug, Flask-SQLAlchemy, Flask-Migrate, Flask-Login &amp; Flask-Cors</div></div>
+                    <div class="attribution-item"><strong>SQLAlchemy &amp; Alembic</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License • Database ORM &amp; schema migrations</div></div>
+                    <div class="attribution-item"><strong>Gunicorn &amp; python-dotenv</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause • Production WSGI server &amp; environment configuration</div></div>
+                    <div class="attribution-item"><strong>Requests, urllib3 &amp; PySocks</strong><div style="font-size:0.74rem;color:var(--text-muted);">Apache-2.0 / MIT / BSD • HTTP pooling, streaming &amp; SOCKS5h remote-DNS client</div></div>
+                    <div class="attribution-item"><strong>Paramiko &amp; Cryptography</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL / Apache-2.0 • SSHv2 SFTP protocol &amp; Fernet encryption</div></div>
+                    <div class="attribution-item"><strong>yt-dlp &amp; gallery-dl</strong><div style="font-size:0.74rem;color:var(--text-muted);">Unlicense / GPL-2.0 • Universal media &amp; gallery extractors</div></div>
+                    <div class="attribution-item"><strong>BeautifulSoup4, lxml &amp; defusedxml</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause / PSF-2.0 • HTML parsing &amp; hardened XML container parsing</div></div>
+                    <div class="attribution-item"><strong>py7zr, rarfile, FFmpeg &amp; p7zip</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL / ISC / GPL • Archive extraction &amp; optional media muxing/conversion tools</div></div>
+                    <div class="attribution-item"><strong>Lucide Icons</strong><div style="font-size:0.74rem;color:var(--text-muted);">ISC License • Bundled SVG UI icon shapes</div></div>
+                    <div class="attribution-item"><strong>pytest (Dev)</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License • Automated test suite framework</div></div>
+                </div>
+                <p style="margin-top: 10px; font-size: 0.74rem; color: var(--text-muted);">
+                    Ko-fi and Buy Me a Coffee badges and names are trademarks of their respective owners.
+                </p>
+            </div>
+        </div>
+
+        <!-- TAB 5: MIT LICENSE -->
+        <div id="legalPane-license" class="legal-pane" style="display: none;">
+            <div class="legal-section-card">
+                <h3>MIT License</h3>
+                <p class="mono" style="font-size: 0.76rem; white-space: pre-line;">Copyright (c) 2026 TorLoader Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+            <span style="font-size: 0.74rem; color: var(--text-muted);">Self-Hosted Privacy &amp; Lawful Transfer Utility</span>
+            <button type="button" class="btn btn-sm" onclick="closeLegalModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Lazy-Loaded Official Ko-fi Overlay (Zero external requests until clicked) -->
+<div id="kofiOverlay" class="modal-overlay" style="display: none;" onclick="if(event.target===this)closeKofiWidget()">
+    <div class="vendor-direct-container">
+        <button type="button" class="vendor-close-btn" onclick="closeKofiWidget()" title="Close Ko-fi">&times;</button>
+        <iframe id="kofiFrame" src="about:blank" data-src="https://ko-fi.com/theyareme/?hidefeed=true&widget=true&embed=true" class="vendor-direct-iframe" title="Support on Ko-fi"></iframe>
+    </div>
+</div>
+
+<!-- Lazy-Loaded Official Buy Me a Coffee Overlay (Zero external requests until clicked) -->
+<div id="bmacOverlay" class="modal-overlay" style="display: none;" onclick="if(event.target===this)closeBmacWidget()">
+    <div class="vendor-direct-container">
+        <button type="button" class="vendor-close-btn" onclick="closeBmacWidget()" title="Close Buy Me a Coffee">&times;</button>
+        <iframe id="bmacFrame" src="about:blank" data-src="https://www.buymeacoffee.com/widget/page/theyareme?custom_height=560&color=%23f59e0b" class="vendor-direct-iframe" title="Support on Buy Me a Coffee"></iframe>
+    </div>
+</div>

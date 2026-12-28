@@ -1,0 +1,202 @@
+<!-- VIEW 1: HOME (3-Pillar Overview: Tor Status | Downloads & LinkGrabber | Disk & Vault Storage) -->
+<section id="view-home" class="spa-view active">
+    <div class="section-header">
+        <div>
+            <h1 class="section-title"><i data-icon="layers" data-size="21"></i>System Overview</h1>
+        </div>
+    </div>
+
+    <div class="home-overview-grid">
+        <!-- 1. TOR STATUS OVERVIEW -->
+        <div class="glass-card home-overview-card">
+            <div class="home-card-header home-card-header-stacked">
+                <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; flex-wrap: wrap;">
+                    <h2 class="home-card-title">
+                        <i data-icon="shield" data-size="18"></i> Tor Status Overview
+                    </h2>
+                    <span id="homeTorState" class="badge-pill badge-red"
+                        style="font-size: 0.74rem; padding: 3px 9px;">Checking...</span>
+                </div>
+                <div class="home-card-actions-row">
+                    <button type="button" id="btnHomeNewnym" class="btn btn-primary btn-xs"
+                        style="display: none; padding: 4px 10px;"
+                        onclick="triggerTorNewnym()" title="Request Fresh Tor Exit Node (NEWNYM)">
+                        <i data-icon="zap" data-size="13"></i> Rotate Exit
+                    </button>
+                    <button type="button" class="btn btn-primary btn-xs" style="padding: 4px 10px;"
+                        onclick="openTorModal()">Diagnostics</button>
+                </div>
+            </div>
+
+            <div id="homeTorMapContainer" class="tor-map-host"></div>
+
+            <div id="homeTorCardBody"
+                style="font-size: 0.81rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 9px;">
+                <div>Probing Tor circuit status...</div>
+            </div>
+
+            <div class="home-scroll-section">
+                <div class="home-sub-label" style="justify-content: space-between;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px;">
+                        <i data-icon="shield-check" data-size="13"></i> Recent Tor History
+                    </span>
+                    <button type="button" class="btn btn-xs" style="padding: 1px 6px; font-size: 0.66rem;"
+                        onclick="openTorModal()">Full Log</button>
+                </div>
+                <div id="homeTorHistoryList" class="home-scroll-list home-tor-history-list">
+                    <div class="empty-state" style="padding: 12px;">No Tor circuit checks logged yet.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. DOWNLOADS & LINKGRABBER OVERVIEW -->
+        <div class="glass-card home-overview-card">
+            <div class="home-card-header home-card-header-stacked">
+                <h2 class="home-card-title">
+                    <i data-icon="download" data-size="18"></i> Downloads &amp; LinkGrabber
+                </h2>
+                <div class="home-card-actions-row">
+                    <button type="button" class="btn btn-primary btn-xs" style="padding: 4px 10px;"
+                        onclick="switchView('downloads')">
+                        <i data-icon="download" data-size="13"></i> Queue
+                    </button>
+                    <button type="button" class="btn btn-primary btn-xs" style="padding: 4px 10px;"
+                        onclick="switchView('linkgrabber')">
+                        <i data-icon="link" data-size="13"></i> LinkGrabber
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Speed, Active Queue & LinkGrabber Staged Strip -->
+            <div class="home-mini-stats home-mini-stats-3">
+                <div class="home-mini-stat">
+                    <div class="tor-unified-label">Live Speed</div>
+                    <div id="homeSpeedVal" class="home-mini-val mono">0 B/s</div>
+                </div>
+                <div class="home-mini-stat" style="cursor: pointer;" onclick="switchView('downloads')"
+                    title="Open Active Downloads Queue">
+                    <div class="tor-unified-label">Active Queue</div>
+                    <div id="homeActivePkgCount" class="home-mini-val mono">0</div>
+                </div>
+                <div class="home-mini-stat" style="cursor: pointer;" onclick="switchView('linkgrabber')"
+                    title="Open Staged LinkGrabber">
+                    <div class="tor-unified-label">LinkGrabber</div>
+                    <div id="homeStagedCount" class="home-mini-val mono">0</div>
+                </div>
+            </div>
+            <div id="homeActiveCount" style="display: none;"></div>
+
+            <!-- Integrated Quick-Add Download Form -->
+            <form class="home-quickadd-box" onsubmit="event.preventDefault(); submitQuickAdd();">
+                <div>
+                    <label class="form-label" for="quickAddUrl">Quick-Add URL (HTTP/S, .onion, Media/YouTube, Cloud,
+                        Hoster)</label>
+                    <input type="url" id="quickAddUrl" class="form-input"
+                        placeholder="https://example.com/archive.tar.gz or https://cloud.example.org/s/token" required>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <input type="password" id="quickAddPassword" class="form-input" style="flex: 1; min-width: 135px;"
+                        placeholder="Share / archive password (optional)">
+                    <button type="submit" id="btnQuickAddStart" class="btn btn-primary" style="white-space: nowrap;">
+                        <i data-icon="download" data-size="15"></i> Download Now
+                    </button>
+                </div>
+            </form>
+
+            <!-- Live In-Flight Queue Preview -->
+            <div class="home-scroll-section">
+                <div class="home-sub-label">
+                    <i data-icon="play" data-size="13"></i> Active Queue Activity
+                </div>
+                <div id="homeActiveQueuePreview" class="home-scroll-list"
+                    style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 7px;">
+                    <div class="empty-state" style="padding: 16px;">No active downloads running. Paste a link above or
+                        stage bulk links in <strong>LinkGrabber</strong>.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. DISK & VAULT STORAGE OVERVIEW -->
+        <div class="glass-card home-overview-card">
+            <div class="home-card-header home-card-header-stacked">
+                <h2 class="home-card-title">
+                    <i data-icon="hard-drive" data-size="18"></i> Disk &amp; Vault Storage
+                </h2>
+                <div class="home-card-actions-row">
+                    <button type="button" class="btn btn-primary btn-xs" onclick="switchView('transfers')"
+                        style="padding: 4px 10px;">
+                        <i data-icon="folder" data-size="13"></i> Browse Vault / SFTP &rarr;
+                    </button>
+                </div>
+            </div>
+
+            <!-- Vault Usage & Host Disk Donut Gauges -->
+            <div class="home-mini-stats home-mini-stats-2">
+                <div class="home-mini-stat home-storage-donut-card">
+                    <div class="tor-unified-label">Your Vault Storage</div>
+                    <div class="storage-donut-row">
+                        <div class="storage-donut-wrap" aria-label="Vault storage usage chart">
+                            <svg class="storage-donut-svg" viewBox="0 0 80 80">
+                                <circle class="storage-donut-track" cx="40" cy="40" r="30"/>
+                                <circle id="homeQuotaDonutFill" class="storage-donut-fill" cx="40" cy="40" r="30"
+                                    stroke-dasharray="188.496" stroke-dashoffset="188.496"/>
+                            </svg>
+                            <span id="homeQuotaDonutPct" class="storage-donut-label mono">0%</span>
+                        </div>
+                        <div class="storage-donut-meta">
+                            <div id="homeQuotaVal" class="home-mini-val mono">0 B</div>
+                            <div id="homeQuotaMeta" class="stat-meta" style="font-size: 0.72rem;">Isolated vault usage</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="home-mini-stat home-storage-donut-card">
+                    <div class="tor-unified-label">Host Disk Free Space</div>
+                    <div class="storage-donut-row">
+                        <div class="storage-donut-wrap" aria-label="Host disk usage chart">
+                            <svg class="storage-donut-svg" viewBox="0 0 80 80">
+                                <circle class="storage-donut-track" cx="40" cy="40" r="30"/>
+                                <circle id="homeDiskDonutFill" class="storage-donut-fill" cx="40" cy="40" r="30"
+                                    stroke-dasharray="188.496" stroke-dashoffset="188.496"/>
+                            </svg>
+                            <span id="homeDiskDonutPct" class="storage-donut-label mono">0%</span>
+                        </div>
+                        <div class="storage-donut-meta">
+                            <div id="homeDiskFreeVal" class="home-mini-val mono">—</div>
+                            <div id="homeDiskMeta" class="stat-meta" style="font-size: 0.72rem;">Completed files auto-move here</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Remote SFTP / FTPS / FTP Connection Status -->
+            <div id="homeRemoteStatusCard" class="home-mini-stat home-remote-status-card" role="button" tabindex="0"
+                onclick="switchView('transfers')"
+                onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); switchView('transfers'); }"
+                title="Open Completed Vault &amp; SFTP / FTP Commander">
+                <div class="home-remote-status-top">
+                    <span class="tor-unified-label" style="display: inline-flex; align-items: center; gap: 5px;">
+                        <i data-icon="server" data-size="12"></i> Remote SFTP / FTP
+                    </span>
+                    <div style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                        <span id="homeRemoteActiveBadge" class="badge-pill badge-purple" style="display: none; font-size: 0.67rem; padding: 1px 7px;"></span>
+                        <span id="homeRemoteRouteBadge" class="badge-pill" style="display: none; font-size: 0.67rem; padding: 1px 7px;"></span>
+                        <span id="homeRemoteConnBadge" class="badge-pill" style="font-size: 0.69rem; padding: 2px 8px;">Offline</span>
+                    </div>
+                </div>
+                <div id="homeRemoteStatusDetail" class="home-remote-status-detail mono">Not connected — click to configure</div>
+            </div>
+
+            <!-- Recently Completed Items in Vault -->
+            <div class="home-scroll-section">
+                <div class="home-sub-label">
+                    <i data-icon="check-circle" data-size="13"></i> Recently Completed (In Vault)
+                </div>
+                <div id="homeRecentCompletedList" class="home-scroll-list"
+                    style="font-size: 0.81rem; display: flex; flex-direction: column; gap: 7px;">
+                    <div class="empty-state" style="padding: 16px;">Completed packages automatically retire from
+                        Downloads and appear in your Vault.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

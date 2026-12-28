@@ -1,0 +1,113 @@
+<!-- Human-in-the-Loop Tor-Proxied CAPTCHA & Verification Modal -->
+<div id="captchaSolveModal" class="modal-overlay" style="display: none; z-index: 255;" role="dialog" aria-modal="true" aria-labelledby="captchaModalTitle" onclick="if (event.target === this) closeCaptchaSolveModal();">
+    <div class="modal-card" style="max-width: 540px; padding: 20px 22px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <span class="dialog-icon-badge badge-purple">
+                    <i data-icon="shield-alert" data-size="18"></i>
+                </span>
+                <div style="min-width: 0;">
+                    <h2 id="captchaModalTitle" style="font-size: 1.02rem; font-weight: 800;">Solve Verification Challenge</h2>
+                    <div id="captchaModalPkgSubtitle" class="mono" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-xs" onclick="closeCaptchaSolveModal()" title="Close" aria-label="Close">
+                <i data-icon="x" data-size="14"></i>
+            </button>
+        </div>
+
+        <div id="captchaModalLoading" style="text-align: center; padding: 28px 12px; color: var(--text-secondary); font-size: 0.85rem;">
+            Loading verification challenge strictly over Tor...
+        </div>
+
+        <!-- Mode A: Classic Image / Text CAPTCHA (Tor-Proxied, Zero IP Leak) -->
+        <div id="captchaImagePane" style="display: none;">
+            <div class="captcha-privacy-strip">
+                <span>🧅 Proxied strictly over Tor SOCKS5h — your browser IP is never sent to the hoster.</span>
+                <span id="captchaModalExpiry" class="badge-pill badge-amber mono"></span>
+            </div>
+
+            <div class="captcha-image-stage">
+                <img id="captchaModalImg" alt="Tor-proxied CAPTCHA challenge" />
+            </div>
+
+            <p id="captchaModalPrompt" style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 10px; line-height: 1.5;"></p>
+
+            <div id="captchaModalError" class="captcha-inline-error" style="display: none;"></div>
+
+            <form id="captchaSolveForm" onsubmit="event.preventDefault(); submitCaptchaModalAnswer();" style="display: flex; flex-direction: column; gap: 10px;">
+                <div>
+                    <label class="form-label" for="captchaAnswerInput">Verification Answer</label>
+                    <input id="captchaAnswerInput" type="text" class="form-input mono" style="font-size: 1rem; letter-spacing: 0.08em;" placeholder="Enter the characters shown above..." autocomplete="off" required>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--border-subtle);">
+                    <button type="button" class="btn btn-sm" onclick="refreshCaptchaModalChallenge()">
+                        <i data-icon="refresh-cw" data-size="14"></i> Refresh Challenge
+                    </button>
+                    <div style="display: flex; gap: 8px;">
+                        <button type="button" class="btn btn-sm" onclick="closeCaptchaSolveModal()">Cancel</button>
+                        <button type="submit" id="btnCaptchaSubmit" class="btn btn-primary btn-sm">Submit &amp; Start Download</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Mode B: Origin-Bound JS Widget / YouTube Human Verification -->
+        <div id="captchaWidgetPane" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                <span id="captchaWidgetProviderBadge" class="badge-pill badge-purple">Human Verification</span>
+                <span class="badge-pill badge-amber">Origin-Bound Challenge</span>
+            </div>
+
+            <p id="captchaWidgetPrompt" style="font-size: 0.84rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 12px;"></p>
+
+            <!-- TorLoader Companion Extension (CAPTCHA-Only Popup + Auto-Start) -->
+            <div id="captchaExtReadyBox" class="legal-section-card" style="display: none; margin-bottom: 12px; border-color: rgba(16, 185, 129, 0.45);">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                    <div>
+                        <div style="font-weight: 700; font-size: 0.82rem; color: var(--accent-green);">✅ TorLoader Companion Extension Connected</div>
+                        <div id="captchaExtReadyDesc" style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px;">Opens a clean CAPTCHA-only popup and automatically starts your download once solved.</div>
+                    </div>
+                    <button type="button" id="btnCaptchaExtPopup" class="btn btn-primary btn-sm" onclick="launchCompanionCaptchaPopup()" style="white-space: nowrap;">
+                        🛡️ Open CAPTCHA-Only Popup
+                    </button>
+                </div>
+            </div>
+
+            <div id="captchaExtInstallBox" class="legal-section-card" style="margin-bottom: 12px; font-size: 0.77rem; color: var(--text-secondary);">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                    <strong style="color: var(--text-primary);">🧩 Want a 1-Click Tor Verification Popup?</strong>
+                    <a href="/api/downloads/companion-extension.zip" class="btn btn-xs btn-primary" download>⬇ Download Extension (.zip)</a>
+                </div>
+                <div>Unzip &amp; load once in <span class="mono">chrome://extensions</span> (<em>Developer Mode → Load unpacked</em>) or Firefox <span class="mono">about:debugging</span>, then refresh TorLoader.</div>
+            </div>
+
+            <form id="captchaUnlockedUrlForm" onsubmit="event.preventDefault(); submitUnlockedUrlFromCaptchaModal();" style="display: flex; gap: 8px; margin-bottom: 12px;">
+                <input id="captchaUnlockedUrlInput" type="url" class="form-input mono" style="flex: 1; font-size: 0.78rem;" placeholder="Or paste unlocked direct download URL (https://...)..." autocomplete="off">
+                <button type="submit" id="btnCaptchaUnlockedSubmit" class="btn btn-sm" style="white-space: nowrap;">▶ Start Download</button>
+            </form>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+                <button type="button" id="btnCaptchaOpenTorBrowser" class="btn btn-sm" style="display: none;" onclick="openChallengeInTorBrowser()">
+                    🧅 Open in Tor Browser
+                </button>
+                <a id="captchaWidgetOpenUrl" class="btn btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display: none;">
+                    🌐 Open in New Tab
+                </a>
+                <label id="captchaWidgetCookiesWrap" class="btn btn-sm btn-primary" style="display: none; cursor: pointer;">
+                    🍪 Upload cookies.txt &amp; Resume
+                    <input type="file" accept=".txt" style="display: none;" onchange="uploadYoutubeCookiesFromModal(this)">
+                </label>
+                <button type="button" id="btnCaptchaRotateTor" class="btn btn-sm" style="display: none;" onclick="rotateTorAndRetryFromModal()">
+                    ⚡ Rotate Tor Exit &amp; Retry
+                </button>
+                <button type="button" id="btnCaptchaSettingsVault" class="btn btn-sm" onclick="openSettingsVaultFromCaptchaModal()">
+                    🔑 Open Settings Vault
+                </button>
+                <button type="button" id="btnCaptchaRetry" class="btn btn-sm btn-success" onclick="retryFromCaptchaModal()">
+                    ↻ Retry Download
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "plugin_id": "tpl_yetishare_blueprint",
+  "name": "YetiShare Example (Blueprint)",
+  "author": "TorLoader Community",
+  "version": "1.0.0",
+  "category": "och",
+  "priority": 85,
+  "template_type": "yetishare",
+  "description": "Clone this template for any YetiShare CMS hoster (supports /api/v2/ tokens, public file metadata, and folder shares).",
+  "domains": [
+    "yetishare-example.invalid"
+  ],
+  "url_pattern": "^https?://(?:www\\.)?yetishare-example\\.invalid/(?P<file_id>[A-Za-z0-9]{4,32})(?:/.*)?$",
+  "auth": {
+    "optional": true,
+    "provider_id": "tpl_yetishare_blueprint",
+    "label": "YetiShare Access Token (optional)",
+    "header_name": "Authorization",
+    "header_prefix": "Bearer "
+  },
+  "probe": {
+    "method": "GET",
+    "url_template": "",
+    "api_info_endpoint": "",
+    "filename_path": "",
+    "size_path": "",
+    "download_url_path": "",
+    "filename_selector": "",
+    "size_selector": "",
+    "download_link_selector": "",
+    "download_link_regex": "",
+    "package_title_selector": "",
+    "link_selector": "",
+    "link_regex": "",
+    "offline_status_codes": [
+      404,
+      410
+    ],
+    "offline_markers": [
+      "File has been removed",
+      "File not found"
+    ],
+    "password_markers": []
+  },
+  "resolve": {
+    "mode": "yetishare",
+    "url_template": "",
+    "api_download_endpoint": "",
+    "download_url_path": "",
+    "download_link_selector": "a.download-btn, a[href*='download_token']",
+    "download_link_regex": ""
+  }
+}

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ initial_theme or 'dark' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="torloader-app" content="1">
+    <title>{{ app_name }} | Privacy-First Tor Web Download Manager</title>
+    <meta name="description" content="Self-hosted privacy-first web download manager and dual-pane SFTP commander over the Tor network.">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/torloader-logo.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ app_version }}">
+</head>
+<body>
+
+    <!-- Authentication Gate -->
+    {% include 'views/login.html' %}
+
+    <!-- Authenticated Single-Shell SPA Workspace -->
+    <div id="appShell" class="app-shell" style="display: {{ 'flex' if is_authenticated else 'none' }};">
+        {% include 'components/navbar.html' %}
+
+        <!-- Top-of-Page Interactive Password & CAPTCHA Notification Popup -->
+        <div id="topInteractionPopup" class="top-interaction-popup" style="display: none;" role="alert" aria-live="polite"></div>
+
+        <main class="main-container">
+            {% include 'views/home.html' %}
+            {% include 'views/downloads.html' %}
+            {% include 'views/linkgrabber.html' %}
+            {% include 'views/browser.html' %}
+            {% include 'views/transfers.html' %}
+            {% include 'views/settings.html' %}
+            {% include 'views/plugins.html' %}
+        </main>
+
+        {% include 'components/footer.html' %}
+
+        <!-- Mobile Bottom Navigation Bar (shown strictly at <= 768px) -->
+        <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+            <button type="button" id="mobileNavBtnHome" class="mobile-nav-btn active" onclick="switchView('home')">
+                <i data-icon="layers" data-size="18"></i>
+                <span>Home</span>
+            </button>
+            <button type="button" id="mobileNavBtnDownloads" class="mobile-nav-btn" onclick="switchView('downloads')">
+                <span class="mobile-nav-icon-wrap">
+                    <i data-icon="download" data-size="18"></i>
+                    <span id="mobileNavBadgeDownloads" class="mobile-nav-badge" style="display: none;">0</span>
+                </span>
+                <span>Downloads</span>
+            </button>
+            <button type="button" id="mobileNavBtnLinkgrabber" class="mobile-nav-btn" onclick="switchView('linkgrabber')">
+                <span class="mobile-nav-icon-wrap">
+                    <i data-icon="link" data-size="18"></i>
+                    <span id="mobileNavBadgeLinkgrabber" class="mobile-nav-badge" style="display: none;">0</span>
+                </span>
+                <span>Links</span>
+            </button>
+            <button type="button" id="mobileNavBtnBrowser" class="mobile-nav-btn" onclick="switchView('browser')">
+                <i data-icon="globe" data-size="18"></i>
+                <span>Browser</span>
+            </button>
+            <button type="button" id="mobileNavBtnTransfers" class="mobile-nav-btn" onclick="switchView('transfers')">
+                <i data-icon="arrow-left-right" data-size="18"></i>
+                <span>SFTP</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- Modals & Toast Notifications -->
+    {% include 'components/tor_modal.html' %}
+    {% include 'components/legal_modal.html' %}
+    {% include 'components/plugin_config_modal.html' %}
+    {% include 'components/coverage_modal.html' %}
+    {% include 'components/captcha_modal.html' %}
+    {% include 'components/template_builder_modal.html' %}
+    {% include 'components/dialog_modal.html' %}
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script>
+        window.__INITIAL_AUTH__ = {{ 'true' if is_authenticated else 'false' }};
+        window.__INITIAL_USER__ = {{ (initial_user if initial_user else none) | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='js/icons.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', filename='js/world_map.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

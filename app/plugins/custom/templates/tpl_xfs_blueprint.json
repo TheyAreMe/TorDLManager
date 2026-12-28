@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "plugin_id": "tpl_xfs_blueprint",
+  "name": "XFileSharingPro Example (Blueprint)",
+  "author": "TorLoader Community",
+  "version": "1.0.0",
+  "category": "och",
+  "priority": 86,
+  "template_type": "xfilesharing",
+  "description": "Clone this template to support any XFileSharingPro-based hoster (supports API key, free wait timers, password shares, and Tor-proxied image CAPTCHAs).",
+  "domains": [
+    "xfs-example.invalid"
+  ],
+  "url_pattern": "^https?://(?:www\\.)?xfs-example\\.invalid/(?P<file_id>[a-z0-9]{12})(?:/.*)?$",
+  "auth": {
+    "optional": true,
+    "provider_id": "tpl_xfs_blueprint",
+    "label": "XFS Example API Key (optional)",
+    "header_name": "",
+    "header_prefix": ""
+  },
+  "probe": {
+    "method": "GET",
+    "url_template": "",
+    "api_info_endpoint": "/api/file/info?key={api_key}&file_code={file_id}",
+    "filename_path": "",
+    "size_path": "",
+    "download_url_path": "",
+    "filename_selector": "",
+    "size_selector": "",
+    "download_link_selector": "",
+    "download_link_regex": "",
+    "package_title_selector": "",
+    "link_selector": "",
+    "link_regex": "",
+    "offline_status_codes": [
+      404,
+      410
+    ],
+    "offline_markers": [
+      "File Not Found",
+      "file was deleted",
+      "No such file"
+    ],
+    "password_markers": []
+  },
+  "resolve": {
+    "mode": "xfilesharing",
+    "url_template": "",
+    "api_download_endpoint": "/api/file/direct_link?key={api_key}&file_code={file_id}",
+    "download_url_path": "",
+    "download_link_selector": "a#direct_link, a.btn-dow",
+    "download_link_regex": ""
+  }
+}

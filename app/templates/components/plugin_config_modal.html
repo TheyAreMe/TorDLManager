@@ -1,0 +1,14 @@
+<!-- Plugin Config Modal (Admin) -->
+<div id="pluginConfigModal" class="modal-overlay" style="display: none;" onclick="if(event.target===this)closePluginModal()">
+    <div class="modal-card" style="max-width: 540px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
+            <h2 id="pluginModalTitle" style="font-size: 1rem; font-weight: 800;">Configure Plugin</h2>
+            <button type="button" class="btn btn-sm" onclick="closePluginModal()"><i data-icon="x" data-size="14"></i></button>
+        </div>
+        <div id="pluginModalBody" style="display: flex; flex-direction: column; gap: 12px;"></div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px;">
+            <button type="button" class="btn btn-sm" onclick="closePluginModal()">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="savePluginModalConfig()">Save Plugin Configuration</button>
+        </div>
+    </div>
+</div>

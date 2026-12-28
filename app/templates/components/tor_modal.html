@@ -1,0 +1,82 @@
+<!-- Tor Network RAG Diagnostics, Active Verification & Circuit Rotation Modal -->
+<div id="torModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Tor Network Diagnostics">
+    <div class="modal-card" style="max-width: 1080px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="Tor" style="width: 28px; height: 28px;">
+                <div>
+                    <h2 style="font-size: 1.08rem; font-weight: 800;">Tor Circuit &amp; Exit-Node Telemetry</h2>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Live SOCKS5h verification, exit relay metadata, and Strict Kill-Switch status</div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeTorModal()"><i data-icon="x" data-size="15"></i></button>
+        </div>
+
+        <div id="torModalBanner" class="legal-section-card" style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div>
+                    <div id="torModalRagBadge" class="badge-pill badge-red" style="font-size: 0.8rem; padding: 4px 10px;">CHECKING</div>
+                    <div id="torModalMessage" style="font-size: 0.84rem; margin-top: 6px; color: var(--text-primary);"></div>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" id="btnModalTestTor" class="btn btn-primary btn-sm" onclick="triggerTorTest(event)">
+                        <i data-icon="refresh-cw" data-size="14"></i> Test Tor Connection
+                    </button>
+                    <button type="button" id="btnModalNewnym" class="btn btn-sm" style="display: none;" onclick="triggerTorNewnym()">
+                        <i data-icon="zap" data-size="14"></i> New Tor Identity (NEWNYM)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-bottom: 14px;">
+            <div class="legal-section-card" style="margin: 0;">
+                <div class="stat-label">Verified Outbound IP</div>
+                <div id="torDiagIp" class="mono" style="font-size: 1rem; font-weight: 700; margin-top: 4px;">—</div>
+            </div>
+            <div class="legal-section-card" style="margin: 0;">
+                <div class="stat-label">Exit Node &amp; Country</div>
+                <div id="torDiagNode" class="mono" style="font-size: 0.92rem; font-weight: 700; margin-top: 4px;">—</div>
+            </div>
+            <div class="legal-section-card" style="margin: 0;">
+                <div class="stat-label">Circuit Latency</div>
+                <div id="torDiagLatency" class="mono" style="font-size: 1rem; font-weight: 700; margin-top: 4px;">—</div>
+            </div>
+            <div class="legal-section-card" style="margin: 0;">
+                <div class="stat-label">Kill-Switch &amp; Isolation</div>
+                <div id="torDiagPolicy" style="font-size: 0.82rem; font-weight: 700; margin-top: 4px;">—</div>
+            </div>
+        </div>
+
+        <div id="torDiagControlCard" class="legal-section-card" style="margin-bottom: 14px; padding: 10px 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span class="stat-label" style="margin: 0;">ControlPort &amp; Circuit Hops (Guard / Relay / Exit)</span>
+                <span id="torDiagCtrlBadge" class="badge-pill" style="font-size: 0.68rem;">CHECKING</span>
+            </div>
+            <div id="torDiagCtrlDetail" class="mono" style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 5px; word-break: break-word;">—</div>
+            <div id="torDiagHopsRow" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px;"></div>
+        </div>
+
+        <div>
+            <h3 style="font-size: 0.85rem; font-weight: 700; margin-bottom: 8px; color: var(--text-secondary);">Recent Verification Audit Log</h3>
+            <div class="table-wrap" style="max-height: 240px; overflow-y: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>RAG</th>
+                            <th>Exit IP</th>
+                            <th>Exit Relay</th>
+                            <th>Latency</th>
+                            <th>Trigger</th>
+                            <th>Reason / Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="torAuditTableBody">
+                        <tr><td colspan="7" class="empty-state" style="padding: 14px;">No audit records yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

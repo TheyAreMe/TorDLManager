@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "plugin_id": "tpl_pastebin_crawler_blueprint",
+  "name": "Pastebin / Mirror Folder Crawler (Blueprint)",
+  "author": "TorLoader Community",
+  "version": "1.0.0",
+  "category": "decrypter",
+  "priority": 83,
+  "template_type": "folder_crawler",
+  "description": "Crawls a paste, release list, or mirror folder page over Tor and extracts matching download links into a single grouped LinkGrabber package.",
+  "domains": [
+    "paste-example.invalid"
+  ],
+  "url_pattern": "^https?://(?:www\\.)?paste-example\\.invalid/(?:raw/)?(?P<paste_id>[A-Za-z0-9_-]{4,40})",
+  "auth": {
+    "optional": true,
+    "provider_id": "",
+    "label": "",
+    "header_name": "",
+    "header_prefix": ""
+  },
+  "probe": {
+    "method": "GET",
+    "url_template": "",
+    "api_info_endpoint": "",
+    "filename_path": "",
+    "size_path": "",
+    "download_url_path": "",
+    "filename_selector": "",
+    "size_selector": "",
+    "download_link_selector": "",
+    "download_link_regex": "",
+    "package_title_selector": "title, h1",
+    "link_selector": "a[href]",
+    "link_regex": "https?://[^\\s\\\"'<>]+\\.(?:zip|7z|rar|tar\\.gz|iso|mp4|mkv|pdf)",
+    "offline_status_codes": [
+      404,
+      410
+    ],
+    "offline_markers": [
+      "Paste not found",
+      "404"
+    ],
+    "password_markers": []
+  },
+  "resolve": {
+    "mode": "folder_crawler",
+    "url_template": "",
+    "api_download_endpoint": "",
+    "download_url_path": "",
+    "download_link_selector": "",
+    "download_link_regex": ""
+  }
+}

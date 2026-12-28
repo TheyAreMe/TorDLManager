@@ -1,0 +1,405 @@
+<!-- VIEW 3: LINKGRABBER (COLLAPSIBLE PACKAGE TREE + QUICK-FILTER SIDEBAR) -->
+<section id="view-linkgrabber" class="spa-view">
+    <div class="section-header">
+        <div>
+            <h1 class="section-title"><i data-icon="link" data-size="22"></i> LinkGrabber</h1>
+            <div class="section-subtitle">Tor LinkCrawler, multi-part archive auto-packaging, Quick-Filter
+                sidebar, and Filter &amp; Packagizer rules</div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm" onclick="openLgRulesModal()"
+                title="Manage LinkFilter &amp; Packagizer automation rules">
+                <i data-icon="settings" data-size="14"></i> Filter &amp; Packagizer Rules
+            </button>
+            <button type="button" class="btn btn-sm" onclick="reprobeStagedLinks()">
+                <i data-icon="refresh-cw" data-size="14"></i> Re-Probe via Tor
+            </button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="clearLinkGrabber(false)">
+                <i data-icon="trash-2" data-size="14"></i> Clear All
+            </button>
+            <button type="button" id="btnLgStartAll" class="btn btn-primary btn-sm" onclick="startAllStagedDownloads()">
+                <i data-icon="play" data-size="14"></i> Start All Downloads
+            </button>
+        </div>
+    </div>
+
+    <!-- Compact Ingestion Panel -->
+    <div class="glass-card" style="padding: 12px 14px; margin-bottom: 12px;">
+        <form onsubmit="event.preventDefault(); submitLinkGrabberAdd();"
+            style="display: flex; flex-direction: column; gap: 8px;">
+            <textarea id="lgUrlsInput" class="form-textarea mono" rows="2"
+                style="min-height: 54px; padding: 7px 10px; font-size: 0.81rem;"
+                placeholder="Paste URLs, hxxp:// links, or text blocks — HTTP/HTTPS, .onion, Nextcloud, YouTube, 1-Click Hosters, or release pages..."></textarea>
+
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="text" id="lgPackageName" class="form-input"
+                    style="flex: 1; min-width: 170px; padding: 6px 10px; font-size: 0.81rem;"
+                    placeholder="Custom Package Name (optional, auto-grouped by archive/title if blank)">
+                <input type="password" id="lgLinkPassword" class="form-input lg-pw-input"
+                    placeholder="Share / Archive Password (optional)">
+                <label
+                    style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); cursor: pointer; padding: 0 4px;"
+                    title="Automatically crawl pasted webpage URLs over Tor to extract embedded downloads, script JSON links, and hosters">
+                    <input type="checkbox" id="lgDeepScan" checked>
+                    <span>Deep-Scan Webpages</span>
+                </label>
+                <label class="btn btn-sm" style="cursor: pointer; height: 34px;"
+                    title="Upload .txt, .m3u, .metalink, .meta4, or .rss container">
+                    <i data-icon="upload" data-size="13"></i> Container
+                    <input type="file" id="lgContainerFile"
+                        accept=".txt,.m3u,.m3u8,.urls,.metalink,.meta4,.rss,.atom,.xml" style="display: none;"
+                        onchange="uploadContainerFile(this)">
+                </label>
+                <button type="submit" id="btnLgAnalyze" class="btn btn-primary btn-sm"
+                    style="height: 34px; padding: 0 14px;">
+                    <i data-icon="zap" data-size="14"></i> Analyze &amp; Stage via Tor
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live Concurrent Tor LinkCrawler Banner -->
+    <div id="lgCrawlBanner" class="lg-crawl-banner" style="display: none;">
+        <div style="display: flex; align-items: center; gap: 9px;">
+            <span class="lg-crawl-dot"></span>
+            <span id="lgCrawlStatusText" style="font-size: 0.81rem; font-weight: 700;">Crawling links over Tor...</span>
+        </div>
+        <button type="button" class="btn btn-xs btn-danger" onclick="stopLgCrawl()">Stop Crawl</button>
+    </div>
+
+    <!-- 2-Column Workspace: Collapsible Package Tree (Left) + Quick-Filter Sidebar (Right) -->
+    <div id="lgWorkspaceGrid" class="lg-workspace-grid">
+        <!-- Main Package Tree Card -->
+        <div class="glass-card" style="padding: 8px; min-width: 0;">
+            <!-- Toolbar Row 1: Instant Search, Sort & Expand/Collapse -->
+            <div class="lg-toolbar-row">
+                <div style="display: flex; align-items: center; gap: 7px; flex: 1; min-width: 200px;">
+                    <input type="text" id="lgSearchInput" class="form-input"
+                        style="padding: 5px 10px; font-size: 0.8rem;"
+                        placeholder="🔍 Search packages, filenames, hosters, or URLs..." oninput="onLgFilterChanged()">
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <select id="lgSortSelect" class="form-select"
+                        style="width: auto; padding: 5px 9px; font-size: 0.77rem;" onchange="onLgFilterChanged()"
+                        title="Sort packages &amp; files">
+                        <option value="package_asc">Sort: Package (A–Z)</option>
+                        <option value="size_desc">Sort: Size (Largest)</option>
+                        <option value="name_asc">Sort: Filename (A–Z)</option>
+                        <option value="hoster_asc">Sort: Hoster</option>
+                        <option value="status">Sort: Availability</option>
+                        <option value="newest">Sort: Newest</option>
+                        <option value="custom">Sort: Custom Order</option>
+                    </select>
+                    <button type="button" class="btn btn-xs" onclick="lgExpandAllPackages(true)"
+                        title="Expand all packages">Expand All</button>
+                    <button type="button" class="btn btn-xs" onclick="lgExpandAllPackages(false)"
+                        title="Collapse all packages">Collapse</button>
+                    <div class="col-picker-wrap">
+                        <button type="button" id="btnLgColumns" class="btn btn-xs"
+                            onclick="toggleTableColumnMenu('linkgrabber', event)" aria-haspopup="true"
+                            aria-expanded="false" aria-controls="lgColumnsMenu"
+                            title="Show, hide, or reset LinkGrabber table columns">
+                            <i data-icon="columns" data-size="12"></i> Columns
+                        </button>
+                        <div id="lgColumnsMenu" class="col-picker-menu" role="menu" style="display: none;"></div>
+                    </div>
+                    <button type="button" id="btnLgSidebarToggle" class="btn btn-xs btn-primary"
+                        onclick="toggleLgSidebar()" title="Show/Hide Quick-Filter Sidebar">
+                        Filters
+                    </button>
+                </div>
+            </div>
+
+            <!-- Toolbar Row 2: Selection & Package Actions -->
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px 9px; border-bottom: 1px solid var(--border-subtle);">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span id="lgSelectionSummary"
+                        style="font-size: 0.8rem; font-weight: 700; color: var(--text-secondary);">0 staged links</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" id="btnLgStartSelected" class="btn btn-xs btn-success"
+                        onclick="startSelectedStagedDownloads()" disabled title="Start only checked downloads">
+                        <i data-icon="play" data-size="12"></i> <span id="lblLgStartSelected">Start Selected</span>
+                    </button>
+                    <button type="button" id="btnLgMergeSelected" class="btn btn-xs" onclick="mergeSelectedLgPackage()"
+                        disabled title="Merge all checked items into a single package">
+                        <i data-icon="package" data-size="12"></i> Merge Selected
+                    </button>
+                    <button type="button" id="btnLgBatchModify" class="btn btn-xs" onclick="batchModifySelectedLg()"
+                        disabled title="Set package name for all checked downloads">
+                        <i data-icon="edit" data-size="12"></i> Set Package
+                    </button>
+                    <button type="button" id="btnLgDeleteSelected" class="btn btn-xs btn-danger"
+                        onclick="deleteSelectedLgItems()" disabled title="Delete checked scan results">
+                        <i data-icon="trash-2" data-size="12"></i> <span id="lblLgDeleteSelected">Delete Selected</span>
+                    </button>
+                    <button type="button" id="btnLgClearOffline" class="btn btn-xs" style="display: none;"
+                        onclick="clearLinkGrabber(true)" title="Remove offline links">
+                        Remove Offline
+                    </button>
+                    <button type="button" id="btnLgClearDupes" class="btn btn-xs" style="display: none;"
+                        onclick="clearDuplicateLgItems()" title="Remove links already in Downloads or Vault">
+                        Remove Dupes
+                    </button>
+                </div>
+            </div>
+
+            <!-- Collapsible Package Tree Table -->
+            <div class="table-wrap">
+                <table id="lgTable" class="data-table lg-table adjustable-table" data-table-key="linkgrabber">
+                    <colgroup>
+                        <col class="lg-col-check" data-col="check">
+                        <col class="lg-col-name" data-col="name">
+                        <col class="lg-col-size" data-col="size">
+                        <col class="lg-col-hoster" data-col="hoster">
+                        <col class="lg-col-subfolder" data-col="subfolder">
+                        <col class="lg-col-status" data-col="status">
+                        <col class="lg-col-actions" data-col="actions">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th data-col="check"><input type="checkbox" id="lgSelectAll" checked
+                                    onchange="toggleSelectAllLg(this.checked)" title="Select / Deselect All"></th>
+                            <th data-col="name">Package / Filename</th>
+                            <th data-col="size">Size</th>
+                            <th data-col="hoster">Hoster</th>
+                            <th data-col="subfolder">Subfolder</th>
+                            <th data-col="status">Status</th>
+                            <th data-col="actions" style="text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lgTableBody">
+                        <tr>
+                            <td colspan="6" class="empty-state">No links staged yet. Paste URLs above to probe via Tor.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Right Quick-Filter Sidebar -->
+        <aside id="lgQuickFilterSidebar" class="glass-card lg-sidebar" aria-label="LinkGrabber Quick Filters">
+            <div class="lg-sidebar-section">
+                <div class="lg-sidebar-title">
+                    <span>Overview</span>
+                    <button type="button" id="btnLgResetFilters" class="btn btn-xs" style="display: none;"
+                        onclick="resetLgQuickFilters()">Reset</button>
+                </div>
+                <div id="lgOverviewStats" class="lg-overview-grid">
+                    <div class="lg-ov-box"><span class="lg-ov-lbl">Packages</span><strong id="lgOvPkgs"
+                            class="mono">0</strong></div>
+                    <div class="lg-ov-box"><span class="lg-ov-lbl">Files</span><strong id="lgOvFiles"
+                            class="mono">0</strong></div>
+                    <div class="lg-ov-box"><span class="lg-ov-lbl">Total Size</span><strong id="lgOvTotalSize"
+                            class="mono">0 B</strong></div>
+                    <div class="lg-ov-box"><span class="lg-ov-lbl">Selected</span><strong id="lgOvSelSize"
+                            class="mono">0 B</strong></div>
+                </div>
+            </div>
+
+            <div class="lg-sidebar-section">
+                <div class="lg-sidebar-title"><span>File Type</span></div>
+                <div id="lgFilterTypesList" class="lg-filter-list"></div>
+            </div>
+
+            <div class="lg-sidebar-section">
+                <div class="lg-sidebar-title"><span>Hoster / Domain</span></div>
+                <div id="lgFilterHostersList" class="lg-filter-list"></div>
+            </div>
+
+            <div class="lg-sidebar-section" style="border-bottom: none;">
+                <div class="lg-sidebar-title"><span>Views &amp; Status</span></div>
+                <div id="lgFilterStatusList" class="lg-filter-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Modify Staged Scan Result Modal -->
+    <div id="lgEditModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true"
+        aria-label="Modify Staged Download">
+        <div class="modal-card" style="max-width: 560px;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 11px; border-bottom: 1px solid var(--border-subtle);">
+                <div>
+                    <h2 style="font-size: 1.02rem; font-weight: 800; display: flex; align-items: center; gap: 7px;">
+                        <i data-icon="edit" data-size="16"></i> Modify Staged Download
+                    </h2>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Customize filename, package grouping,
+                        vault subfolder, source URL, or password</div>
+                </div>
+                <button type="button" class="btn btn-sm" onclick="closeLgEditModal()"><i data-icon="x"
+                        data-size="15"></i></button>
+            </div>
+
+            <form onsubmit="event.preventDefault(); saveLgEditModal(false);"
+                style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="hidden" id="lgEditItemId">
+
+                <div>
+                    <label class="form-label" for="lgEditFilename">Output Filename</label>
+                    <input type="text" id="lgEditFilename" class="form-input mono" required>
+                </div>
+
+                <div class="modal-grid-2">
+                    <div>
+                        <label class="form-label" for="lgEditPackage">Package Name</label>
+                        <input type="text" id="lgEditPackage" class="form-input" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgEditSubfolder">Target Vault Subfolder</label>
+                        <input type="text" id="lgEditSubfolder" class="form-input mono"
+                            placeholder="Sanitized folder name">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="form-label" for="lgEditUrl">Source URL</label>
+                    <input type="url" id="lgEditUrl" class="form-input mono" required>
+                </div>
+
+                <div class="modal-grid-2">
+                    <div>
+                        <label class="form-label" for="lgEditPassword">
+                            Share / Archive Password <span id="lgEditPwBadge" class="badge-pill badge-green"
+                                style="display: none;">Saved</span>
+                        </label>
+                        <input type="password" id="lgEditPassword" class="form-input"
+                            placeholder="Leave blank to keep unchanged">
+                        <label id="lgEditClearPwWrap"
+                            style="display: none; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-muted); margin-top: 5px; cursor: pointer;">
+                            <input type="checkbox" id="lgEditClearPassword"> Clear saved password
+                        </label>
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgEditChecksum">Expected Checksum (optional)</label>
+                        <input type="text" id="lgEditChecksum" class="form-input mono"
+                            placeholder="sha256:... or md5:...">
+                    </div>
+                </div>
+
+                <div
+                    style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+                    <button type="button" class="btn btn-sm" onclick="closeLgEditModal()">Cancel</button>
+                    <button type="button" class="btn btn-sm" onclick="saveLgEditModal(true)">
+                        <i data-icon="refresh-cw" data-size="13"></i> Save &amp; Re-Probe via Tor
+                    </button>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Filter & Packagizer Rules Modal -->
+    <div id="lgRulesModal" class="modal-overlay" style="display: none; z-index: 252;" role="dialog" aria-modal="true"
+        aria-label="LinkFilter & Packagizer Rules" onclick="if (event.target === this) closeLgRulesModal();">
+        <div class="modal-card" style="max-width: 780px; padding: 20px 22px;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
+                <div>
+                    <h2 style="font-size: 1.04rem; font-weight: 800;">LinkFilter &amp; Packagizer Rules</h2>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">Automatically filter unwanted files or
+                        auto-organize packages, subfolders, and priorities during LinkGrabber crawls</div>
+                </div>
+                <button type="button" class="btn btn-xs" onclick="closeLgRulesModal()"><i data-icon="x"
+                        data-size="14"></i></button>
+            </div>
+
+            <div id="lgRulesList"
+                style="display: flex; flex-direction: column; gap: 7px; max-height: 230px; overflow-y: auto; margin-bottom: 14px;">
+            </div>
+
+            <form id="lgAddRuleForm" onsubmit="event.preventDefault(); createLgRuleFromModal();"
+                class="legal-section-card" style="margin-bottom: 0; display: flex; flex-direction: column; gap: 9px;">
+                <div style="font-size: 0.8rem; font-weight: 800; color: var(--accent-purple);">+ Add Custom Rule</div>
+                <div class="tpl-row-3">
+                    <div>
+                        <label class="form-label" for="lgRuleName">Rule Name</label>
+                        <input id="lgRuleName" type="text" class="form-input" placeholder="e.g. Ignore tiny samples"
+                            required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgRuleType">Rule Type</label>
+                        <select id="lgRuleType" class="form-select" onchange="syncLgRuleFormMode()">
+                            <option value="filter">LinkFilter (Ignore / Uncheck)</option>
+                            <option value="packagizer">Packagizer (Auto-Package / Subfolder)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgRuleCategory">File Category (optional)</label>
+                        <select id="lgRuleCategory" class="form-select">
+                            <option value="">Any File Type</option>
+                            <option value="archive">Archive (.zip, .rar, .7z)</option>
+                            <option value="video">Video (.mp4, .mkv)</option>
+                            <option value="audio">Audio (.mp3, .flac)</option>
+                            <option value="image">Image (.jpg, .png)</option>
+                            <option value="document">Document (.pdf, .nfo)</option>
+                            <option value="executable">Executable / ISO</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="tpl-row-3">
+                    <div>
+                        <label class="form-label" for="lgRuleFilenamePat">Filename Regex / Text</label>
+                        <input id="lgRuleFilenamePat" type="text" class="form-input mono"
+                            placeholder="e.g. \.nfo$|sample">
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgRuleHosterPat">Hoster Domain Pattern</label>
+                        <input id="lgRuleHosterPat" type="text" class="form-input mono"
+                            placeholder="e.g. gofile\.io|mega\.nz">
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                        <div>
+                            <label class="form-label" for="lgRuleMinKb">Min KB</label>
+                            <input id="lgRuleMinKb" type="number" class="form-input mono" min="0" placeholder="0">
+                        </div>
+                        <div>
+                            <label class="form-label" for="lgRuleMaxKb">Max KB</label>
+                            <input id="lgRuleMaxKb" type="number" class="form-input mono" min="0" placeholder="∞">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter Actions -->
+                <div id="lgRuleFilterActionRow" class="tpl-row-2">
+                    <div>
+                        <label class="form-label" for="lgRuleFilterAction">Filter Action</label>
+                        <select id="lgRuleFilterAction" class="form-select">
+                            <option value="ignore">Ignore (Drop from LinkGrabber)</option>
+                            <option value="uncheck">Stage Unchecked (Keep disabled)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Packagizer Actions -->
+                <div id="lgRulePackagizerActionRow" class="tpl-row-3" style="display: none;">
+                    <div>
+                        <label class="form-label" for="lgRuleSetPkg">Set Package Name</label>
+                        <input id="lgRuleSetPkg" type="text" class="form-input"
+                            placeholder="<jd:packagename> [<jd:hoster>]">
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgRuleSetSub">Set Vault Subfolder</label>
+                        <input id="lgRuleSetSub" type="text" class="form-input mono"
+                            placeholder="e.g. Videos/<jd:packagename>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="lgRuleSetPrio">Priority (-10 to 100)</label>
+                        <input id="lgRuleSetPrio" type="number" class="form-input mono" min="-10" max="100"
+                            placeholder="0">
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px;">
+                    <button type="button" class="btn btn-sm" onclick="closeLgRulesModal()">Close</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>

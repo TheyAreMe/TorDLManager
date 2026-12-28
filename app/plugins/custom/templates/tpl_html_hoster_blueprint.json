@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "plugin_id": "tpl_html_hoster_blueprint",
+  "name": "HTML CSS-Selector Hoster (Blueprint)",
+  "author": "TorLoader Community",
+  "version": "1.0.0",
+  "category": "och",
+  "priority": 84,
+  "template_type": "html_selector",
+  "description": "Extracts filename, size, and direct download link from any HTML download page using CSS selectors or regex (with built-in CAPTCHA & password detection).",
+  "domains": [
+    "html-host-example.invalid"
+  ],
+  "url_pattern": "^https?://(?:www\\.)?html-host-example\\.invalid/file/(?P<file_id>[A-Za-z0-9_-]+)",
+  "auth": {
+    "optional": true,
+    "provider_id": "",
+    "label": "",
+    "header_name": "",
+    "header_prefix": ""
+  },
+  "probe": {
+    "method": "GET",
+    "url_template": "",
+    "api_info_endpoint": "",
+    "filename_path": "",
+    "size_path": "",
+    "download_url_path": "",
+    "filename_selector": "h1.file-title, .filename",
+    "size_selector": ".file-size",
+    "download_link_selector": "a#downloadButton, a.direct-download",
+    "download_link_regex": "",
+    "package_title_selector": "",
+    "link_selector": "",
+    "link_regex": "",
+    "offline_status_codes": [
+      404,
+      410
+    ],
+    "offline_markers": [
+      "404 Not Found",
+      "File removed"
+    ],
+    "password_markers": []
+  },
+  "resolve": {
+    "mode": "html_selector",
+    "url_template": "",
+    "api_download_endpoint": "",
+    "download_url_path": "",
+    "download_link_selector": "a#downloadButton, a.direct-download",
+    "download_link_regex": ""
+  }
+}

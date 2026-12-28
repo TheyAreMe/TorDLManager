@@ -1,0 +1,104 @@
+<!-- Hoster & CAPTCHA Coverage Overview Modal (Current vs. Planned) -->
+<div id="coverageModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Hoster Coverage Overview" onclick="if (event.target === this) closeCoverageModal();">
+    <div class="modal-card cov-modal-card">
+        <div class="cov-modal-header">
+            <div>
+                <h2 style="font-size: 1.08rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
+                    <i data-icon="layers" data-size="18"></i>
+                    <span>Hoster Coverage Overview</span>
+                </h2>
+                <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">
+                    Current vs. planned coverage across filehosters, mirror domains, media/gallery extractors, and verification challenges
+                </div>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="closeCoverageModal()" aria-label="Close coverage modal">
+                <i data-icon="x" data-size="15"></i>
+            </button>
+        </div>
+
+        <div id="covKpis" class="cov-kpis">
+            <div class="cov-kpi"><div class="cov-kpi-lbl">Tracked Hosters</div><div class="cov-kpi-val mono" id="covKpiTotal">—</div><div class="cov-kpi-note" id="covKpiDomains">—</div></div>
+            <div class="cov-kpi"><div class="cov-kpi-lbl">Current Coverage</div><div class="cov-kpi-val mono" id="covKpiCurrent" style="color: var(--accent-green);">—</div><div class="cov-kpi-note">Native, Family, Debrid, Media/Gallery</div></div>
+            <div class="cov-kpi"><div class="cov-kpi-lbl">Planned Expansion</div><div class="cov-kpi-val mono" id="covKpiExpansion" style="color: var(--accent-cyan);">—</div><div class="cov-kpi-note" id="covKpiExpansionNote">XFS &amp; YetiShare ready</div></div>
+            <div class="cov-kpi"><div class="cov-kpi-lbl">Planned Backlog</div><div class="cov-kpi-val mono" id="covKpiBacklog" style="color: var(--accent-amber);">—</div><div class="cov-kpi-note">Standalone &amp; niche hosters</div></div>
+            <div class="cov-kpi"><div class="cov-kpi-lbl">Verification Types</div><div class="cov-kpi-val mono" id="covKpiCaptchas">—</div><div class="cov-kpi-note" id="covKpiCapNote">—</div></div>
+        </div>
+
+        <div class="cov-tabs">
+            <button type="button" id="covTabHosters" class="btn btn-xs btn-primary" onclick="switchCoverageTab('hosters')">Filehosters</button>
+            <button type="button" id="covTabCaptchas" class="btn btn-xs" onclick="switchCoverageTab('captchas')">CAPTCHAs &amp; Verification</button>
+        </div>
+
+        <div id="covLoadingState" class="empty-state" style="padding: 28px; display: none;">Loading coverage overview...</div>
+
+        <!-- FILEHOSTERS TAB -->
+        <div id="covPanelHosters" class="cov-panel">
+            <div class="cov-toolbar">
+                <input type="search" id="covHSearch" class="form-input" placeholder="Search hoster, mirror domain, category, or captcha..." oninput="renderCoverageHosters()">
+                <select id="covHPhase" class="form-select" onchange="renderCoverageHosters()">
+                    <option value="">Current &amp; Planned</option>
+                    <option value="current">Current Only</option>
+                    <option value="planned">Planned Only</option>
+                    <option value="out_of_scope">Out of Scope</option>
+                </select>
+                <select id="covHStatus" class="form-select" onchange="renderCoverageHosters()">
+                    <option value="">All Statuses</option>
+                </select>
+                <select id="covHCat" class="form-select" onchange="renderCoverageHosters()">
+                    <option value="">All Categories</option>
+                </select>
+                <select id="covHCap" class="form-select" onchange="renderCoverageHosters()">
+                    <option value="">Any CAPTCHA</option>
+                </select>
+                <button type="button" class="btn btn-xs" onclick="resetCoverageHFilters()">Reset</button>
+                <span id="covHCount" class="cov-count mono"></span>
+            </div>
+            <div class="cov-table-wrap">
+                <table class="data-table cov-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 190px;" onclick="sortCoverageHosters('h')">Filehoster <span class="cov-sort-ind" id="covsh_h"></span></th>
+                            <th style="width: 260px;" onclick="sortCoverageHosters('s')">Current vs. Planned <span class="cov-sort-ind" id="covsh_s"></span></th>
+                            <th style="width: 160px;" onclick="sortCoverageHosters('c')">Category / Engine <span class="cov-sort-ind" id="covsh_c"></span></th>
+                            <th onclick="sortCoverageHosters('dc')">Mirror Domains <span class="cov-sort-ind" id="covsh_dc"></span></th>
+                            <th style="width: 185px;" onclick="sortCoverageHosters('k')">CAPTCHA(s) <span class="cov-sort-ind" id="covsh_k"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="covHBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- CAPTCHAS TAB -->
+        <div id="covPanelCaptchas" class="cov-panel" style="display: none;">
+            <div class="cov-toolbar">
+                <input type="search" id="covCSearch" class="form-input" placeholder="Search challenge type, tier, or handling mode..." oninput="renderCoverageCaptchas()">
+                <select id="covCPhase" class="form-select" onchange="renderCoverageCaptchas()">
+                    <option value="">Current &amp; Planned</option>
+                    <option value="current">Current Only</option>
+                    <option value="planned">Planned Only</option>
+                    <option value="out_of_scope">Out of Scope</option>
+                </select>
+                <select id="covCTier" class="form-select" onchange="renderCoverageCaptchas()">
+                    <option value="">All Tiers (Auto &rarr; Interaction)</option>
+                </select>
+                <button type="button" class="btn btn-xs" onclick="resetCoverageCFilters()">Reset</button>
+                <span id="covCCount" class="cov-count mono"></span>
+            </div>
+            <div class="cov-table-wrap">
+                <table class="data-table cov-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 235px;" onclick="sortCoverageCaptchas('tier_num')">Tier (Auto &rarr; Interaction) <span class="cov-sort-ind" id="covsc_tier_num"></span></th>
+                            <th style="width: 210px;" onclick="sortCoverageCaptchas('status')">Current vs. Planned <span class="cov-sort-ind" id="covsc_status"></span></th>
+                            <th style="width: 250px;" onclick="sortCoverageCaptchas('name')">Challenge / Method <span class="cov-sort-ind" id="covsc_name"></span></th>
+                            <th style="width: 96px; text-align: right;" onclick="sortCoverageCaptchas('hoster_count')">Hosters <span class="cov-sort-ind" id="covsc_hoster_count"></span></th>
+                            <th onclick="sortCoverageCaptchas('mode')">TorLoader Handling &amp; Notes <span class="cov-sort-ind" id="covsc_mode"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="covCBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

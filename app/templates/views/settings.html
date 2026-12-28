@@ -1,0 +1,554 @@
+<!-- VIEW 5: SETTINGS (OPTION A: LEFT CATEGORY SIDEBAR + CROSS-CATEGORY SEARCH) -->
+<section id="view-settings" class="spa-view">
+    <div class="section-header" style="margin-bottom: 14px;">
+        <div>
+            <h1 class="section-title"><i data-icon="settings" data-size="22"></i> Settings</h1>
+            <div class="section-subtitle">Manage personal preferences, credentials, browser extensions, and server security</div>
+        </div>
+    </div>
+
+    <!-- Global Settings Search Bar (above Sidebar & Content Pane) -->
+    <div class="settings-search-bar">
+        <span class="settings-search-icon" aria-hidden="true">🔍</span>
+        <input type="text" id="settingsSearchInput" class="settings-search-input"
+            placeholder="Search all settings (e.g. user, quota, tor, ssl, password, clipboard)..."
+            oninput="onSettingsSearchInput(this.value)" autocomplete="off">
+        <span id="settingsSearchMeta" class="settings-search-meta" style="display: none;"></span>
+        <button type="button" id="btnSettingsSearchClear" class="btn btn-xs" style="display: none;"
+            onclick="clearSettingsSearch()" title="Clear search">Clear</button>
+    </div>
+
+    <!-- Two-Column Workspace: Category Sidebar (Left) + Focused Content Pane (Right) -->
+    <div id="settingsLayout" class="settings-layout">
+        <!-- Left Category Sidebar -->
+        <aside class="glass-card settings-sidebar" aria-label="Settings Categories">
+            <div class="settings-nav-group-lbl">Personal</div>
+            <button type="button" class="settings-nav-item active" data-settings-nav="preferences" onclick="selectSettingsCategory('preferences')">
+                <span class="settings-nav-label"><i data-icon="archive" data-size="14"></i> Preferences</span>
+                <span class="settings-nav-match" data-match-for="preferences"></span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-nav="account" onclick="selectSettingsCategory('account')">
+                <span class="settings-nav-label"><i data-icon="user" data-size="14"></i> Account &amp; Password</span>
+                <span class="settings-nav-match" data-match-for="account"></span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-nav="vault" onclick="selectSettingsCategory('vault')">
+                <span class="settings-nav-label"><i data-icon="key" data-size="14"></i> Hoster &amp; Debrid Vault</span>
+                <span class="settings-nav-right">
+                    <span id="settingsNavBadgeVault" class="badge-pill settings-nav-count">0</span>
+                    <span class="settings-nav-match" data-match-for="vault"></span>
+                </span>
+            </button>
+            <button type="button" class="settings-nav-item" data-settings-nav="extensions" onclick="selectSettingsCategory('extensions')">
+                <span class="settings-nav-label"><i data-icon="link" data-size="14"></i> Browser Extensions</span>
+                <span class="settings-nav-right">
+                    <span id="settingsNavBadgeExt" class="badge-pill badge-green settings-nav-count" style="display: none;">0</span>
+                    <span class="settings-nav-match" data-match-for="extensions"></span>
+                </span>
+            </button>
+
+            <div id="adminSettingsSection" style="display: none;">
+                <div class="settings-nav-divider"></div>
+                <div class="settings-nav-group-lbl">Administration</div>
+                <button type="button" class="settings-nav-item" data-settings-nav="tor" onclick="selectSettingsCategory('tor')">
+                    <span class="settings-nav-label"><i data-icon="shield-check" data-size="14"></i> Tor &amp; Kill-Switch</span>
+                    <span class="settings-nav-right">
+                        <span id="settingsNavBadgeTor" class="badge-pill badge-green settings-nav-count">ON</span>
+                        <span class="settings-nav-match" data-match-for="tor"></span>
+                    </span>
+                </button>
+                <button type="button" class="settings-nav-item" data-settings-nav="engine" onclick="selectSettingsCategory('engine')">
+                    <span class="settings-nav-label"><i data-icon="zap" data-size="14"></i> Engine &amp; Quotas</span>
+                    <span class="settings-nav-match" data-match-for="engine"></span>
+                </button>
+                <button type="button" class="settings-nav-item" data-settings-nav="users" onclick="selectSettingsCategory('users')">
+                    <span class="settings-nav-label"><i data-icon="users" data-size="14"></i> Users Directory</span>
+                    <span class="settings-nav-right">
+                        <span id="settingsNavBadgeUsers" class="badge-pill settings-nav-count">0</span>
+                        <span class="settings-nav-match" data-match-for="users"></span>
+                    </span>
+                </button>
+                <button type="button" class="settings-nav-item" data-settings-nav="tls" onclick="selectSettingsCategory('tls')">
+                    <span class="settings-nav-label"><i data-icon="lock" data-size="14"></i> HTTPS / SSL</span>
+                    <span class="settings-nav-right">
+                        <span id="settingsNavDotTls" class="settings-nav-dot" title="Certificate status"></span>
+                        <span class="settings-nav-match" data-match-for="tls"></span>
+                    </span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right Content Pane -->
+        <div class="settings-content-pane">
+            <div id="settingsSearchEmpty" class="glass-card settings-empty-card" style="display: none;">
+                <div style="font-weight: 700; margin-bottom: 4px;">No matching settings found</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Try searching for <span class="mono">user</span>, <span class="mono">tor</span>, <span class="mono">ssl</span>, <span class="mono">vault</span>, <span class="mono">password</span>, or <span class="mono">quota</span>.</div>
+                <button type="button" class="btn btn-sm" onclick="clearSettingsSearch()">Clear Search</button>
+            </div>
+
+            <!-- 1. PERSONAL: PREFERENCES -->
+            <div class="glass-card settings-panel is-active" data-settings-panel="preferences" data-settings-group="Personal">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Personal &rsaquo; Preferences</span>
+                    <h2>Personal Preferences</h2>
+                    <p>Archive handling, Vault subfolder behavior, and clipboard automation.</p>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="auto extract archive zip 7z rar tar gz unpack">
+                    <div class="settings-item-info">
+                        <h3>Auto-extract archives</h3>
+                        <p>Automatically unpack <span class="mono">.zip</span>, <span class="mono">.7z</span>, <span class="mono">.rar</span>, and <span class="mono">.tar.gz</span> archives after download completes.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Auto-extract archives">
+                        <input type="checkbox" id="prefAutoExtract" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="subfolder package vault folder directory root">
+                    <div class="settings-item-info">
+                        <h3>Create package subfolders</h3>
+                        <p>Place completed files inside a named package subfolder (turn off to save directly in Vault root).</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Create package subfolders">
+                        <input type="checkbox" id="prefCreateSubfolders" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="clipboard monitor copy urls linkgrabber automatic detect">
+                    <div class="settings-item-info">
+                        <h3>Clipboard monitor</h3>
+                        <p>Automatically watch for copied download URLs and stage them in LinkGrabber.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Clipboard monitor">
+                        <input type="checkbox" id="prefClipboardMonitor" onchange="toggleClipboardMonitor(this.checked)">
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="clipboard autostart auto-start queue download captured">
+                    <div class="settings-item-info">
+                        <h3>Auto-start clipboard links</h3>
+                        <p>Immediately start downloads captured by Clipboard Monitor without staging first.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Auto-start clipboard links">
+                        <input type="checkbox" id="prefClipboardAutostart" onchange="setClipboardAutostart(this.checked)">
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="archive passwords list encrypted unpack secret rar zip">
+                    <label class="form-label" for="prefArchivePasswords">Saved Archive Password List</label>
+                    <div class="settings-item-hint">One password per line. Fernet-encrypted at rest and tried automatically during extraction.</div>
+                    <textarea id="prefArchivePasswords" class="form-textarea mono" rows="3"
+                        placeholder="secret123&#10;my_backup_pw"></textarea>
+                </div>
+
+                <div class="settings-panel-footer">
+                    <span class="settings-footer-note">Applies to your account only</span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="savePersonalSettings()">Save Personal Preferences</button>
+                </div>
+            </div>
+
+            <!-- 2. PERSONAL: ACCOUNT & PASSWORD -->
+            <div class="glass-card settings-panel" data-settings-panel="account" data-settings-group="Personal">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Personal &rsaquo; Account &amp; Password</span>
+                    <h2>Account &amp; Password</h2>
+                    <p>Rename your user account or update your sign-in password.</p>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="rename account username user name profile handle">
+                    <label class="form-label" for="personalRenameInput">Rename Account</label>
+                    <div class="settings-item-hint">Updates your displayed username across TorLoader while keeping your Vault intact.</div>
+                    <div style="display: grid; grid-template-columns: 1fr auto; gap: 8px;">
+                        <input type="text" id="personalRenameInput" class="form-input" placeholder="New account username">
+                        <button type="button" class="btn btn-sm" onclick="submitSelfRename()">Rename</button>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="change password security login credentials auth account user">
+                    <label class="form-label">Change Account Password</label>
+                    <div class="settings-item-hint">Minimum 6 characters. Existing browser extension tokens remain active until revoked.</div>
+                    <div class="settings-grid-pw">
+                        <input type="password" id="pwCurrent" class="form-input" placeholder="Current password">
+                        <input type="password" id="pwNew" class="form-input" placeholder="New password (6+ chars)">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="submitPasswordChange()">Update</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. PERSONAL: DEBRID & PREMIUM HOSTER VAULT -->
+            <div class="glass-card settings-panel" data-settings-panel="vault" data-settings-group="Personal">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Personal &rsaquo; Hoster &amp; Debrid Vault</span>
+                    <h2>Debrid &amp; Premium Hoster Vault</h2>
+                    <p>Fernet-encrypted per user. Unlocks commercial One-Click Hosters over Tor without sharing your keys with other users.</p>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="debrid real-debrid alldebrid premiumize torbox api key token hoster youtube cookies.txt account username vault user">
+                    <div class="settings-grid-2" style="margin-bottom: 8px;">
+                        <select id="credProvider" class="form-select" onchange="onCredProviderChange()"></select>
+                        <input type="text" id="credUsername" class="form-input" placeholder="Username / Email (if required)">
+                    </div>
+                    <div id="credSingleLineWrap" style="display: flex; gap: 8px; margin-bottom: 4px;">
+                        <input type="password" id="credSecret" class="form-input" placeholder="API Token or Account Password">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="saveUserCredential()">Save Key</button>
+                    </div>
+                    <div id="credMultilineWrap" style="display: none; flex-direction: column; gap: 8px; margin-bottom: 4px;">
+                        <textarea id="credCookiesText" class="form-textarea mono" rows="3" style="min-height: 74px; font-size: 0.76rem;"
+                            placeholder="# Netscape HTTP Cookie File&#10;.youtube.com	TRUE	/	TRUE	... (paste or upload exported cookies.txt)"></textarea>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <label class="btn btn-xs" style="cursor: pointer;">
+                                <i data-icon="upload" data-size="13"></i> Load cookies.txt File
+                                <input type="file" accept=".txt" style="display: none;" onchange="loadCookiesTxtIntoVault(this)">
+                            </label>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="saveUserCredential()">Save Encrypted Cookies</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="saved credentials tokens keys account vault provider delete">
+                    <label class="form-label">Saved Personal Keys</label>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Provider</th>
+                                    <th>Account</th>
+                                    <th>Stored Secret</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="userCredsTableBody">
+                                <tr>
+                                    <td colspan="4" class="empty-state" style="padding: 12px;">No personal Debrid/Hoster tokens saved.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. PERSONAL: CONNECTED BROWSER EXTENSIONS -->
+            <div class="glass-card settings-panel" data-settings-panel="extensions" data-settings-group="Personal">
+                <div class="settings-panel-hdr" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <span class="settings-panel-crumb">Personal &rsaquo; Browser Extensions</span>
+                        <h2>Connected Browser Extensions</h2>
+                        <p>Active remote Bearer sessions minted by the TorLoader Companion Extension. Revoke any device immediately.</p>
+                    </div>
+                    <a href="/api/downloads/companion-extension.zip" class="btn btn-sm" download>
+                        <i data-icon="download" data-size="14"></i> Download Extension (.zip)
+                    </a>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="browser extension token revoke device chrome firefox remote bearer session user login">
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Device</th>
+                                    <th>Token</th>
+                                    <th>Last Used</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="extTokensTableBody">
+                                <tr>
+                                    <td colspan="4" class="empty-state" style="padding: 12px;">No browser extensions connected.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. ADMIN: TOR DAEMON & KILL-SWITCH -->
+            <div class="glass-card settings-panel" data-settings-panel="tor" data-settings-group="Administration" data-admin-only="1">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Administration &rsaquo; Tor &amp; Kill-Switch</span>
+                    <h2>Tor Daemon &amp; Kill-Switch Policy</h2>
+                    <p>Configure Tor SOCKS5h/ControlPort connectivity and strict egress leak protection.</p>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="tor socks5 host port proxy daemon">
+                    <label class="form-label">Tor SOCKS5h Proxy</label>
+                    <div class="settings-grid-socks">
+                        <div>
+                            <input type="text" id="sysTorSocksHost" class="form-input mono" placeholder="127.0.0.1">
+                        </div>
+                        <div>
+                            <input type="number" id="sysTorSocksPort" class="form-input mono" placeholder="9050">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="tor controlport host port password stem newnym circuit">
+                    <label class="form-label">Tor ControlPort</label>
+                    <div class="settings-grid-ctrl">
+                        <input type="text" id="sysTorCtrlHost" class="form-input mono" placeholder="127.0.0.1">
+                        <input type="number" id="sysTorCtrlPort" class="form-input mono" placeholder="9051">
+                        <input type="password" id="sysTorCtrlPass" class="form-input" placeholder="Control password (leave blank to keep)">
+                    </div>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="strict tor kill switch block pause red leak protection">
+                    <div class="settings-item-info">
+                        <h3>Strict Tor Kill-Switch</h3>
+                        <p>Block and pause transfers immediately whenever Tor verification status is RED.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Strict Tor Kill-Switch">
+                        <input type="checkbox" id="sysKillSwitch" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="stream isolation socks5 separate circuit per package">
+                    <div class="settings-item-info">
+                        <h3>Per-package SOCKS5 stream isolation</h3>
+                        <p>Assign a dedicated Tor circuit to each download package.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Per-package SOCKS5 stream isolation">
+                        <input type="checkbox" id="sysStreamIso" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="auto rotate tor circuit newnym 429 503 rate limit">
+                    <div class="settings-item-info">
+                        <h3>Auto-rotate circuit on rate limits</h3>
+                        <p>Send NEWNYM automatically when a hoster responds with HTTP 429 or 503.</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Auto-rotate circuit on rate limits">
+                        <input type="checkbox" id="sysAutoRotate" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="allow direct lan sftp ftp rfc1918 private ip">
+                    <div class="settings-item-info">
+                        <h3>Allow direct LAN SFTP/FTP transfers</h3>
+                        <p>Permit direct transfers to private RFC1918 LAN IPs (clearly badged non-Tor).</p>
+                    </div>
+                    <label class="tl-switch" aria-label="Allow direct LAN SFTP/FTP transfers">
+                        <input type="checkbox" id="sysAllowLan" checked>
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="admin clearnet override emergency dev bypass tor unprotected amber">
+                    <div class="settings-item-info">
+                        <h3 style="color: var(--accent-amber);">Admin Clearnet Override (Emergency / Dev)</h3>
+                        <p>Bypasses Tor and marks all downloads AMBER / Unprotected. Leave disabled in production.</p>
+                    </div>
+                    <label class="tl-switch is-warn" aria-label="Admin Clearnet Override">
+                        <input type="checkbox" id="sysClearnetOverride">
+                        <span class="tl-switch-track"></span>
+                    </label>
+                </div>
+
+                <div class="settings-panel-footer">
+                    <span class="settings-footer-note">Global admin policy</span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="saveSystemSettings()">Save Global Tor &amp; Engine Settings</button>
+                </div>
+            </div>
+
+            <!-- 6. ADMIN: ENGINE & QUOTAS -->
+            <div class="glass-card settings-panel" data-settings-panel="engine" data-settings-group="Administration" data-admin-only="1">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Administration &rsaquo; Engine &amp; Quotas</span>
+                    <h2>Download Engine &amp; Default Quotas</h2>
+                    <p>Control global concurrency, bandwidth throttling, and default per-user storage limits.</p>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="max parallel concurrent downloads speed limit kbps throttle bandwidth">
+                    <div class="modal-grid-2">
+                        <div>
+                            <label class="form-label" for="sysMaxConc">Max Parallel Downloads</label>
+                            <div class="settings-item-hint">Concurrent active download workers (1–8).</div>
+                            <input type="number" id="sysMaxConc" class="form-input mono" min="1" max="8">
+                        </div>
+                        <div>
+                            <label class="form-label" for="sysSpeedLimit">Global Speed Limit (KB/s)</label>
+                            <div class="settings-item-hint">0 = unlimited bandwidth.</div>
+                            <input type="number" id="sysSpeedLimit" class="form-input mono" min="0" placeholder="0 = unlimited">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="default user quota mb storage disk limit">
+                    <label class="form-label" for="sysDefaultQuota">Default User Quota (MB)</label>
+                    <div class="settings-item-hint">Applied to users without a custom quota override. Enter <span class="mono">0</span> for unlimited storage.</div>
+                    <input type="number" id="sysDefaultQuota" class="form-input mono" min="0" placeholder="0 = unlimited" style="max-width: 240px;">
+                </div>
+
+                <div class="settings-panel-footer">
+                    <span class="settings-footer-note">Shared with Tor &amp; Kill-Switch settings</span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="saveSystemSettings()">Save Global Tor &amp; Engine Settings</button>
+                </div>
+            </div>
+
+            <!-- 7. ADMIN: USERS DIRECTORY -->
+            <div class="glass-card settings-panel" data-settings-panel="users" data-settings-group="Administration" data-admin-only="1">
+                <div class="settings-panel-hdr">
+                    <span class="settings-panel-crumb">Administration &rsaquo; Users Directory</span>
+                    <h2>Isolated User Directory &amp; Quotas</h2>
+                    <p>Create accounts, assign roles, adjust storage quotas, or reset passwords.</p>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="add create new user account role admin quota password">
+                    <label class="form-label">Add User</label>
+                    <div class="settings-grid-new-user">
+                        <input type="text" id="newUserUsername" class="form-input" placeholder="New username">
+                        <input type="password" id="newUserPassword" class="form-input" placeholder="Password (6+)">
+                        <select id="newUserRole" class="form-select">
+                            <option value="user">User</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                        <input type="number" id="newUserQuota" class="form-input" placeholder="Quota MB">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="adminCreateUser()">Add</button>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="users list directory role vault usage quota rename reset password delete">
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Vault Usage / Quota</th>
+                                    <th style="text-align: right;">Admin Controls</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminUsersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 8. ADMIN: HTTPS / SSL CERTIFICATE & LET'S ENCRYPT -->
+            <div class="glass-card settings-panel" data-settings-panel="tls" data-settings-group="Administration" data-admin-only="1">
+                <div class="settings-panel-hdr" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+                    <div>
+                        <span class="settings-panel-crumb">Administration &rsaquo; HTTPS / SSL</span>
+                        <h2>HTTPS / SSL Certificate &amp; Let's Encrypt</h2>
+                        <p>Upload your own certificate, generate a SAN self-signed LAN certificate, or issue/renew via Certbot.</p>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                        <span id="tlsHealthBadge" class="badge-pill">Checking…</span>
+                        <span id="tlsHelperBadge" class="badge-pill">Helper: —</span>
+                        <a id="btnTlsDownloadCert" href="/api/settings/tls/certificate.crt" class="btn btn-xs" download style="display: none;">
+                            <i data-icon="download" data-size="12"></i> Download Public .crt
+                        </a>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="ssl tls https certificate status expiry issuer san common name">
+                    <div class="tls-meta-grid" id="tlsMetaGrid" style="margin-bottom: 0;">
+                        <div class="tls-meta-box"><span class="tls-meta-lbl">Mode</span><strong id="tlsMetaMode">—</strong></div>
+                        <div class="tls-meta-box"><span class="tls-meta-lbl">Common Name / SANs</span><strong id="tlsMetaCn" class="mono">—</strong></div>
+                        <div class="tls-meta-box"><span class="tls-meta-lbl">Issuer</span><strong id="tlsMetaIssuer">—</strong></div>
+                        <div class="tls-meta-box"><span class="tls-meta-lbl">Expiry</span><strong id="tlsMetaExpiry" class="mono">—</strong></div>
+                    </div>
+                </div>
+
+                <div class="settings-item-block" data-setting-item data-setting-keywords="lets encrypt acme certbot upload custom cert private key self-signed lan domain email renew">
+                    <div class="tls-tabs" role="tablist">
+                        <button type="button" class="btn btn-xs btn-primary tls-tab-btn" data-tls-tab="letsencrypt" onclick="switchTlsTab('letsencrypt')">Let's Encrypt</button>
+                        <button type="button" class="btn btn-xs tls-tab-btn" data-tls-tab="upload" onclick="switchTlsTab('upload')">Upload Custom Cert</button>
+                        <button type="button" class="btn btn-xs tls-tab-btn" data-tls-tab="selfsigned" onclick="switchTlsTab('selfsigned')">Self-Signed (LAN)</button>
+                    </div>
+
+                    <!-- Panel: Let's Encrypt -->
+                    <form id="tlsPanelLetsEncrypt" class="tls-panel" onsubmit="event.preventDefault(); issueLetsEncryptTls();">
+                        <div class="settings-grid-3">
+                            <div>
+                                <label class="form-label" for="tlsLeDomain">Public Domain Name</label>
+                                <input type="text" id="tlsLeDomain" class="form-input mono" placeholder="torloader.example.com" required>
+                            </div>
+                            <div>
+                                <label class="form-label" for="tlsLeEmail">Contact Email</label>
+                                <input type="email" id="tlsLeEmail" class="form-input" placeholder="admin@example.com" required>
+                            </div>
+                            <div>
+                                <label class="form-label" for="tlsLeMethod">Validation Method</label>
+                                <select id="tlsLeMethod" class="form-select">
+                                    <option value="standalone">HTTP-01 Standalone (Port 80 free)</option>
+                                    <option value="webroot">HTTP-01 Webroot (/var/www/html)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <label style="display: inline-flex; align-items: center; gap: 7px; font-size: 0.8rem; cursor: pointer;">
+                                <input type="checkbox" id="tlsLeStaging" checked> Use Let's Encrypt Staging (recommended for first test to avoid rate limits)
+                            </label>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button type="button" id="btnTlsRenew" class="btn btn-sm" onclick="renewLetsEncryptTls()">
+                                    <i data-icon="refresh-cw" data-size="13"></i> Renew Now
+                                </button>
+                                <button type="submit" id="btnTlsIssueLe" class="btn btn-primary btn-sm">
+                                    Request Certificate
+                                </button>
+                            </div>
+                        </div>
+                        <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 8px;">
+                            Note: Let's Encrypt validates directly over port 80 outside Tor (Tor exit IPs are not used for ACME). Auto-renewal runs via <span class="mono">certbot.timer</span> + deploy hook.
+                        </div>
+                    </form>
+
+                    <!-- Panel: Upload Custom Certificate -->
+                    <form id="tlsPanelUpload" class="tls-panel" style="display: none;" onsubmit="event.preventDefault(); uploadTlsCertificate();">
+                        <div class="modal-grid-2" style="margin-bottom: 10px;">
+                            <div>
+                                <label class="form-label" for="tlsUploadCertPem">Certificate / Fullchain (.crt / .pem)</label>
+                                <div class="tls-file-picker">
+                                    <label class="btn btn-xs" style="cursor: pointer; flex-shrink: 0;">
+                                        <i data-icon="upload" data-size="13"></i> Choose File
+                                        <input type="file" id="tlsUploadCertFile" accept=".crt,.pem,.cer" style="display: none;" onchange="onTlsFilePicked(this, 'tlsUploadCertName')">
+                                    </label>
+                                    <span id="tlsUploadCertName" class="tls-file-name mono">No file chosen</span>
+                                </div>
+                                <textarea id="tlsUploadCertPem" class="form-textarea mono" rows="4" style="min-height: 92px; font-size: 0.72rem;" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+                            </div>
+                            <div>
+                                <label class="form-label" for="tlsUploadKeyPem">Unencrypted Private Key (.key / .pem)</label>
+                                <div class="tls-file-picker">
+                                    <label class="btn btn-xs" style="cursor: pointer; flex-shrink: 0;">
+                                        <i data-icon="upload" data-size="13"></i> Choose File
+                                        <input type="file" id="tlsUploadKeyFile" accept=".key,.pem" style="display: none;" onchange="onTlsFilePicked(this, 'tlsUploadKeyName')">
+                                    </label>
+                                    <span id="tlsUploadKeyName" class="tls-file-name mono">No file chosen</span>
+                                </div>
+                                <textarea id="tlsUploadKeyPem" class="form-textarea mono" rows="4" style="min-height: 92px; font-size: 0.72rem;" placeholder="-----BEGIN PRIVATE KEY-----&#10;...&#10;-----END PRIVATE KEY-----"></textarea>
+                            </div>
+                        </div>
+                        <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                            <button type="submit" id="btnTlsUploadSubmit" class="btn btn-primary btn-sm">Validate &amp; Install Certificate</button>
+                        </div>
+                    </form>
+
+                    <!-- Panel: Generate Self-Signed (LAN) -->
+                    <form id="tlsPanelSelfSigned" class="tls-panel" style="display: none;" onsubmit="event.preventDefault(); generateSelfSignedTls();">
+                        <div class="settings-grid-socks" style="margin-bottom: 10px;">
+                            <div>
+                                <label class="form-label" for="tlsSelfHosts">Hostnames / LAN IPs (comma-separated SANs)</label>
+                                <input type="text" id="tlsSelfHosts" class="form-input mono" placeholder="192.168.1.10, torloader.local, localhost">
+                            </div>
+                            <div>
+                                <label class="form-label" for="tlsSelfDays">Validity (Days)</label>
+                                <input type="number" id="tlsSelfDays" class="form-input mono" min="30" max="3650" value="3650">
+                            </div>
+                        </div>
+                        <div style="display: flex; justify-content: flex-end;">
+                            <button type="submit" id="btnTlsSelfSubmit" class="btn btn-primary btn-sm">Generate Self-Signed Cert</button>
+                        </div>
+                    </form>
+
+                    <div id="tlsResultBox" class="tls-result-box" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

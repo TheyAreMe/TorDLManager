@@ -1,0 +1,188 @@
+<!-- VIEW 4: TOR BROWSER (ZERO-LEAK SANDBOXED PROXY BROWSER WITH CLIPBOARD SUPPORT) -->
+<section id="view-browser" class="spa-view">
+    <div class="browser-shell glass-card">
+        <!-- Row 1: Browser Tab Strip & Privacy Controls -->
+        <div class="browser-tab-bar">
+            <div class="browser-tabs-scroll">
+                <div id="browserTabList" class="browser-tab-list" role="tablist" aria-label="Tor Browser Tabs"></div>
+                <button type="button" id="btnBrowserNewTab" class="btn btn-xs browser-new-tab-btn"
+                    onclick="browserCreateTab()" title="Open New Tor Tab (max 5)">
+                    <i data-icon="plus" data-size="13"></i>
+                </button>
+            </div>
+            <div class="browser-tab-bar-right">
+                <select id="browserSecurityMode" class="browser-mode-select mode-safest"
+                    aria-label="Tor Browser Security Mode" onchange="browserSetSecurityMode(this.value)"
+                    title="Select Tor Browser security mode (all traffic stays routed over Tor SOCKS5h)">
+                    <option value="safest">🧅 Safest (No JS)</option>
+                    <option value="medium">⚡ Medium (JS Proxied)</option>
+                </select>
+                <button type="button" class="btn btn-xs" onclick="browserNewIdentity()"
+                    title="Clear Tor Browser cookies and request a fresh Tor circuit salt">
+                    <i data-icon="shield" data-size="13"></i> New Identity
+                </button>
+            </div>
+        </div>
+
+        <!-- Row 2: Navigation & Clipboard Action Toolbar -->
+        <div class="browser-toolbar">
+            <div class="browser-nav-btns">
+                <button type="button" id="btnBrowserBack" class="btn btn-xs" onclick="browserGoBack()" title="Back"
+                    disabled>
+                    <i data-icon="arrow-left" data-size="14"></i>
+                </button>
+                <button type="button" id="btnBrowserForward" class="btn btn-xs" onclick="browserGoForward()"
+                    title="Forward" disabled>
+                    <i data-icon="arrow-right" data-size="14"></i>
+                </button>
+                <button type="button" id="btnBrowserReload" class="btn btn-xs" onclick="browserReloadTab()"
+                    title="Reload via Tor">
+                    <i data-icon="refresh-cw" data-size="14"></i>
+                </button>
+                <button type="button" id="btnBrowserHome" class="btn btn-xs" onclick="browserGoHome()"
+                    title="Tor Browser Start Page">
+                    <i data-icon="home" data-size="14"></i>
+                </button>
+            </div>
+
+            <form class="browser-address-form" onsubmit="event.preventDefault(); browserNavigateFromBar();">
+                <input id="browserUrlInput" type="text" class="form-input mono browser-url-input"
+                    placeholder="Enter https:// URL, .onion address, or search DuckDuckGo Lite..." autocomplete="off"
+                    spellcheck="false">
+                <button type="submit" id="btnBrowserGo" class="btn btn-primary btn-sm">Go</button>
+            </form>
+
+            <div class="browser-clip-btns">
+                <button type="button" id="btnBrowserCopyUrl" class="btn btn-xs" onclick="browserCopyCurrentUrl()"
+                    title="Copy real webpage URL to clipboard" disabled>
+                    <i data-icon="copy" data-size="13"></i> Copy URL
+                </button>
+                <button type="button" id="btnBrowserCopySelection" class="btn btn-xs" onclick="browserCopySelection()"
+                    title="Copy highlighted text from the webpage to clipboard" disabled>
+                    <i data-icon="clipboard" data-size="13"></i> Copy Selection
+                </button>
+                <button type="button" id="btnBrowserGrabPage" class="btn btn-xs btn-success"
+                    onclick="browserGrabCurrentPageDownloads()"
+                    title="Scan this webpage over Tor and stage all download &amp; hoster links in LinkGrabber"
+                    disabled>
+                    <i data-icon="download" data-size="13"></i> Grab Downloads
+                </button>
+                <button type="button" id="btnBrowserLinksToggle" class="btn btn-xs" onclick="toggleBrowserLinksDrawer()"
+                    title="Inspect, copy, or send links discovered on this page to LinkGrabber">
+                    <i data-icon="link" data-size="13"></i> Page Links
+                </button>
+            </div>
+        </div>
+
+        <!-- Subtle Loading Bar -->
+        <div id="browserLoadingBar" class="browser-loading-bar" style="display: none;"></div>
+
+        <!-- Row 3: Viewport + Collapsible Page Links Drawer -->
+        <div class="browser-body">
+            <div id="browserViewportStage" class="browser-viewport-stage">
+                <!-- New Tab / Home Quick-Start Overlay -->
+                <div id="browserStartHome" class="browser-start-home">
+                    <div class="browser-start-card">
+                        <div class="browser-start-logo">
+                            <span class="dialog-icon-badge badge-purple" style="width: 44px; height: 44px;">
+                                <i data-icon="globe" data-size="22"></i>
+                            </span>
+                            <div>
+                                <h2 style="font-size: 1.15rem; font-weight: 800;">TorLoader Integrated Tor Browser</h2>
+                                <div style="font-size: 0.78rem; color: var(--text-muted);">
+                                    Browse &amp; <span class="mono">.onion</span> pages over Tor <span
+                                        class="mono">SOCKS5h</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <form class="browser-start-search-form"
+                            onsubmit="event.preventDefault(); browserStartSearch();">
+                            <input id="browserStartSearchInput" type="text" class="form-input"
+                                placeholder="Search privately with DuckDuckGo Lite or paste a URL / .onion..."
+                                autocomplete="off">
+                            <button type="submit" class="btn btn-primary btn-sm" style="white-space: nowrap;">
+                                Search / Open
+                            </button>
+                        </form>
+
+                        <div class="browser-bookmarks-grid">
+                            <button type="button" class="browser-bookmark-card"
+                                onclick="browserNavigate('https://check.torproject.org/')">
+                                <span class="browser-bm-icon">🧅</span>
+                                <div>
+                                    <div class="browser-bm-title">Tor Connection Check</div>
+                                    <div class="browser-bm-url mono">check.torproject.org</div>
+                                </div>
+                            </button>
+                            <button type="button" class="browser-bookmark-card"
+                                onclick="browserNavigate('https://lite.duckduckgo.com/lite/')">
+                                <span class="browser-bm-icon">🦆</span>
+                                <div>
+                                    <div class="browser-bm-title">DuckDuckGo Lite</div>
+                                    <div class="browser-bm-url mono">lite.duckduckgo.com</div>
+                                </div>
+                            </button>
+                            <button type="button" class="browser-bookmark-card"
+                                onclick="browserNavigate('https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/lite/')">
+                                <span class="browser-bm-icon">🔒</span>
+                                <div>
+                                    <div class="browser-bm-title">DuckDuckGo .onion</div>
+                                    <div class="browser-bm-url mono">duckduckgogg42...onion</div>
+                                </div>
+                            </button>
+                            <button type="button" class="browser-bookmark-card"
+                                onclick="browserNavigate('https://en.wikipedia.org/wiki/Tor_(network)')">
+                                <span class="browser-bm-icon">📚</span>
+                                <div>
+                                    <div class="browser-bm-title">Wikipedia</div>
+                                    <div class="browser-bm-url mono">en.wikipedia.org</div>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Per-Tab Sandboxed Iframe Host -->
+                <div id="browserIframeHost" class="browser-iframe-host"></div>
+            </div>
+
+            <!-- Collapsible Page Links Drawer -->
+            <aside id="browserLinksDrawer" class="browser-links-drawer" style="display: none;"
+                aria-label="Extracted Page Links">
+                <div class="browser-drawer-header">
+                    <div>
+                        <strong style="font-size: 0.84rem;">Page Links</strong>
+                        <span id="browserLinksCount" class="badge-pill" style="margin-left: 6px;">0</span>
+                    </div>
+                    <div style="display: flex; gap: 5px;">
+                        <button type="button" class="btn btn-xs btn-primary" onclick="browserStageAllDownloadLinks()"
+                            title="Stage all detected download links in LinkGrabber">
+                            + Grab All
+                        </button>
+                        <button type="button" class="btn btn-xs" onclick="browserCopyAllPageLinks()"
+                            title="Copy all visible links to clipboard">
+                            <i data-icon="copy" data-size="12"></i> Copy All
+                        </button>
+                        <button type="button" class="btn btn-xs" onclick="toggleBrowserLinksDrawer(false)"
+                            title="Close drawer">
+                            <i data-icon="x" data-size="12"></i>
+                        </button>
+                    </div>
+                </div>
+                <div style="padding: 8px 10px; border-bottom: 1px solid var(--border-subtle);">
+                    <input id="browserLinksFilter" type="text" class="form-input"
+                        style="padding: 5px 8px; font-size: 0.77rem;" placeholder="Filter links by filename or URL..."
+                        oninput="renderBrowserLinksList()">
+                </div>
+                <div id="browserLinksList" class="browser-links-list">
+                    <div class="empty-state" style="padding: 20px 10px; font-size: 0.78rem;">Open a webpage to list its
+                        links.</div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Custom Glassmorphism Right-Click Context Menu for Sandboxed Webpages -->
+    <div id="browserContextMenu" class="browser-context-menu" style="display: none;" role="menu"></div>
+</section>

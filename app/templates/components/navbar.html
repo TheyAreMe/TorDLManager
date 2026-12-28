@@ -1,0 +1,99 @@
+<!-- TorLoader Top Navigation Bar -->
+<header class="top-navbar">
+    <div class="nav-left">
+        <!-- Home navigation via TorLoader Brand Icon -->
+        <button type="button" id="navBtnHome" class="brand-home-btn active" onclick="switchView('home')"
+            title="Home Dashboard">
+            <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="TorLoader">
+            <span class="brand-title">TorLoader</span>
+        </button>
+
+        <nav class="nav-links" aria-label="Main Navigation">
+            <button type="button" id="navBtnDownloads" class="nav-btn" onclick="switchView('downloads')">
+                <i data-icon="download" data-size="15"></i>
+                <span>Downloads</span>
+                <span id="navBadgeDownloads" class="nav-count-badge">0</span>
+            </button>
+
+            <button type="button" id="navBtnLinkgrabber" class="nav-btn" onclick="switchView('linkgrabber')">
+                <i data-icon="link" data-size="15"></i>
+                <span>LinkGrabber</span>
+                <span id="navBadgeLinkgrabber" class="nav-count-badge">0</span>
+            </button>
+
+            <button type="button" id="navBtnBrowser" class="nav-btn" onclick="switchView('browser')">
+                <i data-icon="globe" data-size="15"></i>
+                <span>Tor Browser</span>
+            </button>
+
+            <button type="button" id="navBtnTransfers" class="nav-btn" onclick="switchView('transfers')">
+                <i data-icon="arrow-left-right" data-size="15"></i>
+                <span>Transfers / SFTP</span>
+            </button>
+        </nav>
+    </div>
+
+    <div class="nav-right">
+        <!-- Admin-only User Scope Filter (shown dynamically when current user is Admin) -->
+        <div id="adminScopeWrap" class="nav-admin-scope" style="display: none; align-items: center; gap: 5px;">
+            <select id="adminUserFilterSelect" class="form-select"
+                style="width: auto; padding: 5px 10px; font-size: 0.77rem;" onchange="onAdminUserFilterChange()"
+                title="Admin Queue &amp; Vault Scope">
+                <option value="self">My Queue &amp; Vault</option>
+                <option value="all">All Users (Admin View)</option>
+            </select>
+        </div>
+
+        <!-- Live RAG Tor Status Pill -->
+        <div id="navTorPill" class="tor-rag-pill rag-RED" onclick="openTorModal()"
+            title="Click for Tor Exit Node &amp; Circuit Diagnostics">
+            <span class="rag-dot"></span>
+            <span id="navTorStatusText">TOR: CHECKING...</span>
+        </div>
+
+        <button type="button" id="btnNavClipboard" class="btn btn-sm" onclick="toggleClipboardMonitor()"
+            title="Toggle LinkGrabber Clipboard Monitor" aria-label="Toggle LinkGrabber Clipboard Monitor">
+            <i data-icon="clipboard" data-size="14"></i>
+            <span id="navClipboardText" class="nav-hide-mobile">Clipboard: OFF</span>
+        </button>
+
+        <!-- User Account Dropdown (Settings, Plugin Manager, Theme Toggle & Logout) -->
+        <div id="userMenuWrap" class="user-menu-wrap">
+            <button type="button" id="userMenuTrigger" class="user-menu-trigger" onclick="toggleUserMenu(event)"
+                aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+                <i data-icon="user" data-size="15"></i>
+                <span id="navUsernameLabel" class="nav-hide-mobile"></span>
+                <i data-icon="chevron-down" data-size="13" class="nav-hide-mobile" style="opacity: 0.75;"></i>
+            </button>
+
+            <div id="userDropdownMenu" class="user-dropdown-menu" role="menu">
+                <button type="button" id="navBtnSettings" class="user-dropdown-item" role="menuitem"
+                    onclick="closeUserMenu(); switchView('settings');">
+                    <i data-icon="settings" data-size="15"></i>
+                    <span>Settings</span>
+                </button>
+
+                <button type="button" id="navBtnPlugins" class="user-dropdown-item" role="menuitem"
+                    onclick="closeUserMenu(); switchView('plugins');">
+                    <i data-icon="puzzle" data-size="15"></i>
+                    <span>Plugin Manager</span>
+                </button>
+
+                <button type="button" id="btnMenuThemeToggle" class="user-dropdown-item" role="menuitem"
+                    onclick="toggleTheme()">
+                    <span id="menuThemeIconWrap" style="display: inline-flex;"><i data-icon="sun"
+                            data-size="15"></i></span>
+                    <span id="menuThemeLabel">Bright Mode</span>
+                </button>
+
+                <div class="user-dropdown-divider"></div>
+
+                <button type="button" class="user-dropdown-item danger" role="menuitem"
+                    onclick="closeUserMenu(); handleLogout();">
+                    <i data-icon="log-out" data-size="15"></i>
+                    <span>Sign Out</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</header>

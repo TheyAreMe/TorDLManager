@@ -1,0 +1,37 @@
+<!-- Global Glassmorphism Footer -->
+<footer class="app-footer glass-card">
+    <div class="footer-left">
+        <div class="footer-brand">
+            <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="TorLoader"
+                style="width: 20px; height: 20px;">
+            <span style="font-weight: 800; color: var(--text-primary);">TorLoader</span>
+            <span class="badge-pill" style="font-size: 0.66rem;">v{{ app_version }}</span>
+        </div>
+
+        <div class="footer-copyright">
+            &copy; 2026 TorLoader
+        </div>
+    </div>
+
+    <div class="footer-right">
+        <!-- Creator Support / Official Donation Badges (External CDN with automatic local offline fallback) -->
+        <div class="footer-donate-group">
+            <button type="button" class="footer-badge-btn" onclick="openKofiWidget()" title="Support with Ko-Fi">
+                <img src="https://storage.ko-fi.com/cdn/kofi5.png"
+                    onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/kofi-fallback.svg') }}';"
+                    alt="Support with Ko-Fi" class="footer-donate-badge" height="28">
+            </button>
+            <button type="button" class="footer-badge-btn" onclick="openBmacWidget()"
+                title="Support on Buy Me a Coffee">
+                <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
+                    onerror="this.onerror=null;this.src='{{ url_for('static', filename='img/bmac-fallback.svg') }}';"
+                    alt="Buy Me A Coffee" class="footer-donate-badge" height="28">
+            </button>
+        </div>
+
+        <button type="button" class="footer-nav-btn" onclick="openLegalModal('impressum')">
+            <i data-icon="scale" data-size="13"></i>
+            <span>Impressum</span>
+        </button>
+    </div>
+</footer>

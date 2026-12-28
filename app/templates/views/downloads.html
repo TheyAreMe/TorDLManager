@@ -1,0 +1,65 @@
+<!-- VIEW 2: DOWNLOADS -->
+<section id="view-downloads" class="spa-view">
+    <div class="section-header">
+        <div>
+            <h1 class="section-title"><i data-icon="download" data-size="22"></i> Active Downloads Queue</h1>
+            <div class="section-subtitle">Currently downloading packages only &bull; Completed files automatically
+                move into <strong>Transfers / SFTP</strong></div>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <div class="col-picker-wrap">
+                <button type="button" id="btnDlColumns" class="btn btn-sm" onclick="toggleTableColumnMenu('downloads', event)"
+                    aria-haspopup="true" aria-expanded="false" aria-controls="dlColumnsMenu"
+                    title="Show, hide, or reset Downloads table columns">
+                    <i data-icon="columns" data-size="14"></i> Columns
+                </button>
+                <div id="dlColumnsMenu" class="col-picker-menu" role="menu" style="display: none;"></div>
+            </div>
+            <button type="button" class="btn btn-sm btn-success" onclick="bulkDownloadAction('resume_all')">
+                <i data-icon="play" data-size="14"></i> Resume All
+            </button>
+            <button type="button" class="btn btn-sm" onclick="bulkDownloadAction('pause_all')">
+                <i data-icon="pause" data-size="14"></i> Pause All
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchView('linkgrabber')">
+                <i data-icon="plus" data-size="14"></i> Add Links
+            </button>
+        </div>
+    </div>
+
+    <div class="glass-card" style="padding: 4px;">
+        <div class="table-wrap">
+            <table id="downloadsTable" class="data-table downloads-table adjustable-table" data-table-key="downloads">
+                <colgroup>
+                    <col class="dl-col-name" data-col="name">
+                    <col class="dl-col-transport" data-col="tor">
+                    <col class="dl-col-progress" data-col="progress">
+                    <col class="dl-col-size" data-col="size">
+                    <col class="dl-col-speed" data-col="speed">
+                    <col class="dl-col-eta" data-col="eta">
+                    <col class="dl-col-status" data-col="status">
+                    <col class="dl-col-controls" data-col="controls">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th data-col="name">Package / File</th>
+                        <th data-col="tor" style="text-align: center;" title="Network Protection (Tor status)">Tor</th>
+                        <th data-col="progress">Progress</th>
+                        <th data-col="size">Size</th>
+                        <th data-col="speed">Speed</th>
+                        <th data-col="eta">ETA</th>
+                        <th data-col="status">Status</th>
+                        <th data-col="controls" style="text-align: right;">Controls</th>
+                    </tr>
+                </thead>
+                <tbody id="downloadsTableBody">
+                    <tr>
+                        <td colspan="8" class="empty-state">No active downloads in queue. Completed files live in
+                            <strong>Transfers / SFTP</strong>.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>

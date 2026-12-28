@@ -1,0 +1,36 @@
+<!-- TorLoader Reusable Glassmorphism Confirmation & Input Dialog Modal -->
+<div id="appDialogModal" class="modal-overlay" style="display: none; z-index: 260;" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle" onclick="if (event.target === this) cancelAppDialog();">
+    <div class="modal-card dialog-modal-card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
+            <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+                <span id="appDialogIconBadge" class="dialog-icon-badge badge-purple">
+                    <i data-icon="alert-triangle" data-size="18"></i>
+                </span>
+                <div style="min-width: 0;">
+                    <h2 id="appDialogTitle" style="font-size: 1.02rem; font-weight: 800; line-height: 1.25;">Confirm Action</h2>
+                    <div id="appDialogSubtitle" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; display: none;"></div>
+                </div>
+            </div>
+            <button type="button" class="btn btn-xs" onclick="cancelAppDialog()" title="Close" aria-label="Close dialog">
+                <i data-icon="x" data-size="14"></i>
+            </button>
+        </div>
+
+        <form id="appDialogForm" onsubmit="event.preventDefault(); confirmAppDialog();" style="display: flex; flex-direction: column; gap: 12px;">
+            <p id="appDialogMessage" style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55; white-space: pre-line;"></p>
+
+            <div id="appDialogTargetBox" class="dialog-target-box mono" style="display: none;"></div>
+
+            <div id="appDialogInputWrap" style="display: none;">
+                <label id="appDialogInputLabel" class="form-label" for="appDialogInput" style="display: none;"></label>
+                <input id="appDialogInput" type="text" class="form-input" autocomplete="off">
+                <textarea id="appDialogTextarea" class="form-textarea mono" rows="4" style="display: none; min-height: 86px; font-size: 0.8rem;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-subtle);">
+                <button type="button" id="appDialogCancelBtn" class="btn btn-sm" onclick="cancelAppDialog()">Cancel</button>
+                <button type="submit" id="appDialogConfirmBtn" class="btn btn-primary btn-sm">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>

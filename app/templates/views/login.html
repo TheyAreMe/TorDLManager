@@ -1,0 +1,39 @@
+<!-- Authentication Gate (Shown when not signed in) -->
+<div id="authScreen" class="auth-fullscreen" style="display: {{ 'none' if is_authenticated else 'flex' }};">
+    <div class="auth-card glass-card">
+        <div class="auth-logo-wrap">
+            <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="TorLoader Logo">
+            <h1 class="auth-title">TorLoader</h1>
+            <div class="auth-subtitle">Privacy-First Web Download Manager &amp; SFTP Suite over Tor</div>
+        </div>
+
+        <form id="loginForm" onsubmit="event.preventDefault(); submitLogin();">
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+                <div>
+                    <label class="form-label" for="loginUsername">Username</label>
+                    <input type="text" id="loginUsername" class="form-input" placeholder="Username" required autocomplete="username">
+                </div>
+                <div>
+                    <label class="form-label" for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" class="form-input" placeholder="Password" required autocomplete="current-password">
+                </div>
+                <div id="loginErrorBox" class="badge-pill badge-red" style="display: none; padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.8rem;"></div>
+                <button type="submit" id="btnLoginSubmit" class="btn btn-primary" style="padding: 11px; font-size: 0.9rem; margin-top: 4px;">
+                    <i data-icon="log-in" data-size="16"></i> Sign In to TorLoader
+                </button>
+            </div>
+        </form>
+
+        <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle); text-align: center;">
+            <div style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px;">
+                Strictly for lawful self-hosted transfers. The authors assume no liability.
+            </div>
+            <div style="display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-xs" onclick="openLegalModal('disclaimer')">Disclaimer</button>
+                <button type="button" class="btn btn-xs" onclick="openLegalModal('impressum')">Impressum</button>
+                <button type="button" class="btn btn-xs" onclick="openLegalModal('privacy')">Privacy</button>
+                <button type="button" class="btn btn-xs" onclick="openLegalModal('attributions')">Attributions</button>
+            </div>
+        </div>
+    </div>
+</div>
