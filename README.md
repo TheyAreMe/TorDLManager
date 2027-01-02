@@ -25,8 +25,14 @@
 ### Completed Vault & Dual-Pane SFTP / FTP Commander
 ![TorLoader Transfers and SFTP Commander](docs/screenshots/transfers.png)
 
+### Post-Download Automation Rules Modal
+![TorLoader Post-Download Automation Rules Modal](docs/screenshots/transfers-automation-rules.png)
+
 ### Universal Plugin Manager & Community Templates
 ![TorLoader Plugin Manager](docs/screenshots/plugins.png)
+
+### Hoster Coverage Overview Modal
+![TorLoader Hoster Coverage Overview](docs/screenshots/plugins-coverage.png)
 
 ---
 

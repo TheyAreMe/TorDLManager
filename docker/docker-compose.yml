@@ -66,7 +66,7 @@ services:
     networks:
       - torloader_net
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5443/login"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5443/"]
       interval: 30s
       timeout: 5s
       retries: 3

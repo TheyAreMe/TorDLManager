@@ -44,7 +44,7 @@ RUN mkdir -p /app/instance /app/storage/downloads /app/storage/temp \
 EXPOSE 5443 9052
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:5443/login >/dev/null || exit 1
+    CMD curl -fsS http://127.0.0.1:5443/ >/dev/null || exit 1
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["gunicorn", "-c", "gunicorn.conf.py", "wsgi:app"]
