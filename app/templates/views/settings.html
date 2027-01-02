@@ -337,10 +337,16 @@
                     </label>
                 </div>
 
-                <div class="settings-item-row" data-setting-item data-setting-keywords="admin clearnet override emergency dev bypass tor unprotected amber">
+                <div class="settings-item-block" data-setting-item data-setting-keywords="tor high latency warning threshold ms amber orange hysteresis">
+                    <label class="form-label" for="sysHighLatencyMs">High Latency Warning Threshold (ms)</label>
+                    <div class="settings-item-hint">Turns status AMBER only on 2 consecutive slow probes or a 3-probe median above this value (clears below 80%). Enter <span class="mono">0</span> to disable latency warnings.</div>
+                    <input type="number" id="sysHighLatencyMs" class="form-input mono" min="0" max="60000" step="500" placeholder="8000" style="max-width: 240px;">
+                </div>
+
+                <div class="settings-item-row" data-setting-item data-setting-keywords="admin clearnet override emergency dev bypass tor unprotected red">
                     <div class="settings-item-info">
-                        <h3 style="color: var(--accent-amber);">Admin Clearnet Override (Emergency / Dev)</h3>
-                        <p>Bypasses Tor and marks all downloads AMBER / Unprotected. Leave disabled in production.</p>
+                        <h3 style="color: var(--accent-red);">Admin Clearnet Override (Emergency / Dev)</h3>
+                        <p>Bypasses Tor and marks status RED / Unprotected (anonymity lost). Leave disabled in production.</p>
                     </div>
                     <label class="tl-switch is-warn" aria-label="Admin Clearnet Override">
                         <input type="checkbox" id="sysClearnetOverride">

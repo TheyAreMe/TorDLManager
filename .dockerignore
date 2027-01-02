@@ -1,0 +1,45 @@
+# Version control & local tooling
+.git/
+.gitignore
+TODO.md
+scripts/
+scratch/
+docs/
+tests/
+
+# Local secrets, env files & runtime state
+.env
+.env.*
+!.env.example
+docker/.env
+docker/data/
+instance/
+storage/downloads/*
+!storage/downloads/.gitkeep
+storage/temp/*
+!storage/temp/.gitkeep
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Python / editor artifacts
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

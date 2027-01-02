@@ -42,7 +42,7 @@ from app.services.storage_service import (
     resolve_safe_user_path,
     sanitize_filename,
 )
-from app.services.tor_service import TorKillSwitchError, tor_service
+from app.services.tor_service import TorKillSwitchError, is_tor_transport_error, tor_service
 
 logger = logging.getLogger("torloader.engine")
 CHUNK_SIZE = 32 * 1024  # 32 KB streaming chunks for immediate live progress on throttled free-tier hosters
@@ -552,6 +552,14 @@ class DownloadEngine:
             except Exception as exc:
                 item.retries = attempt
                 err_text = str(exc)
+                if is_tor_transport_error(exc):
+                    tor_service.record_subsystem_event(
+                        "downloader",
+                        ok=False,
+                        via_tor=False,
+                        isolation_key=f"u{user.id}_pkg{pkg.id}",
+                        error=err_text,
+                    )
                 is_net_drop = _is_network_interruption(exc)
                 needs_fresh_circuit = is_net_drop or any(
                     marker in err_text
@@ -614,6 +622,15 @@ class DownloadEngine:
         else:
             isolation_key = f"u{user.id}_pkg{pkg.id}" if attempt <= 1 else f"u{user.id}_pkg{pkg.id}_a{attempt}"
         sess, transport = tor_service.build_http_session(isolation_key=isolation_key)
+        tor_service.record_subsystem_event(
+            "downloader",
+            ok=True,
+            via_tor=bool(transport.get("via_tor", True)),
+            exit_ip=str(transport.get("exit_ip") or ""),
+            isolation_key=isolation_key,
+            detail="Download stream routed via Tor SOCKS5h." if transport.get("via_tor", True) else "Clearnet Override active.",
+            mode=("isolated" if transport.get("via_tor", True) else "clearnet_override"),
+        )
 
         item.transport_via_tor = bool(transport["via_tor"])
         item.transport_label = transport["transport_label"]

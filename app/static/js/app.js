@@ -502,6 +502,8 @@
             closeTemplateBuilderModal();
             closeLgRulesModal();
             closeUpdateModal();
+            closeTorModal();
+            closeTransferRulesModal();
         }
     });
 
@@ -859,7 +861,94 @@
                 hopsRow.innerHTML = "";
             }
         }
+
+        renderTorSubsystems(tor.subsystems || []);
     }
+
+    function renderTorSubsystems(list) {
+        const grid = document.getElementById("torDiagSubsystemsGrid");
+        if (!grid) return;
+        if (!Array.isArray(list) || !list.length) {
+            grid.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted);">No subsystem telemetry available yet.</div>`;
+            return;
+        }
+        const statusMeta = {
+            GREEN: ["ROUTED", "badge-green", "is-green"],
+            DIRECT_LAN: ["DIRECT LAN", "badge-blue", "is-lan"],
+            AMBER: ["DEGRADED", "badge-amber", "is-amber"],
+            RED: ["ERROR", "badge-red", "is-red"],
+            BYPASSED: ["BYPASSED", "badge-red", "is-red"],
+            IDLE: ["IDLE", "", "is-idle"]
+        };
+        grid.innerHTML = list.map((s) => {
+            const [lbl, pillCls, cardCls] = statusMeta[s.status] || [String(s.status || "IDLE"), "", "is-idle"];
+            const isoLbl = s.isolation_mode === "bridge" ? "Bridge :9052" : (s.isolation_mode === "shared" ? "Shared" : "Isolated");
+            const metaBits = [];
+            if (s.last_exit_ip) metaBits.push(`Exit ${s.last_exit_ip}`);
+            if (s.last_latency_ms !== null && s.last_latency_ms !== undefined) metaBits.push(`${s.last_latency_ms} ms`);
+            const keyTip = s.last_isolation_key || s.iso_pattern || "";
+            const errHtml = s.last_error
+                ? `<div class="tor-subsys-err">${esc(s.last_error)}</div>`
+                : `<div class="tor-subsys-detail">${esc(s.detail || "")}</div>`;
+            return `<div class="tor-subsys-card ${cardCls}">
+                <div class="tor-subsys-hdr">
+                    <strong class="tor-subsys-name">${esc(s.label)}</strong>
+                    <span class="badge-pill ${pillCls}" style="font-size:0.64rem; padding:2px 7px;">${esc(lbl)}</span>
+                </div>
+                <div class="tor-subsys-meta">
+                    <span class="badge-pill mono" style="font-size:0.62rem; padding:1px 6px;" title="Circuit key: ${esc(keyTip)}">${esc(isoLbl)}</span>
+                    ${metaBits.length ? `<span class="mono">${esc(metaBits.join(" • "))}</span>` : `<span class="mono" style="color:var(--text-muted);">${esc(s.iso_pattern || "")}</span>`}
+                </div>
+                ${errHtml}
+                <div class="tor-subsys-foot">
+                    <span class="tor-subsys-ts">${s.last_ok_at ? "OK " + esc(new Date(s.last_ok_at).toLocaleTimeString()) : (s.last_error_at ? "Err " + esc(new Date(s.last_error_at).toLocaleTimeString()) : "Untested")}</span>
+                    <button type="button" class="btn btn-xs" onclick="triggerSubsystemTest('${esc(s.id)}', this)">Test</button>
+                </div>
+            </div>`;
+        }).join("");
+    }
+
+    window.triggerSubsystemTest = async function (subsystem, btnEl) {
+        const origText = btnEl ? btnEl.textContent : "";
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = "Testing…";
+        }
+        try {
+            const { data } = await apiFetch("/api/tor/test-subsystem", {
+                method: "POST",
+                json: { subsystem }
+            });
+            if (data.ok && data.tor) {
+                renderTorStatusEverywhere(data.tor);
+                const tested = Array.isArray(data.tested) ? data.tested : [];
+                const failed = tested.filter((t) => t.status === "RED" || t.status === "BYPASSED");
+                if (subsystem === "all") {
+                    showToast(
+                        failed.length
+                            ? `${failed.length} section(s) need attention: ${failed.map((f) => f.label).join(", ")}`
+                            : `All ${tested.length} section(s) verified.`,
+                        failed.length ? "error" : "success"
+                    );
+                } else if (tested[0]) {
+                    const t = tested[0];
+                    showToast(
+                        `${t.label}: ${t.status === "GREEN" ? (t.detail || "OK") : (t.last_error || t.detail || t.status)}`,
+                        t.status === "GREEN" ? "success" : (t.status === "DIRECT_LAN" ? "info" : "error")
+                    );
+                }
+            } else {
+                showToast((data && data.error) || "Subsystem test failed.", "error");
+            }
+        } catch (err) {
+            showToast(err.message || "Subsystem test failed.", "error");
+        } finally {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = origText || "Test";
+            }
+        }
+    };
 
     window.triggerTorTest = async function (ev) {
         if (ev) ev.stopPropagation();
@@ -910,7 +999,7 @@
                 let reason = (a.message || "").trim();
                 if (!reason) {
                     if (a.rag_status === "AMBER" && a.latency_ms && a.latency_ms > 5000) {
-                        reason = `High relay latency (${a.latency_ms} ms)`;
+                        reason = `Sustained high relay latency (${a.latency_ms} ms)`;
                     } else if (a.rag_status === "AMBER" && a.bootstrap_pct !== null && a.bootstrap_pct !== undefined && a.bootstrap_pct < 100) {
                         reason = `Tor bootstrapping (${a.bootstrap_pct}%)`;
                     } else if (a.rag_status === "RED") {
@@ -4702,8 +4791,10 @@
 
     function renderTransferRulesTable() {
         const tbody = document.getElementById("transferRulesTableBody");
-        if (!tbody) return;
         const rules = window.TL.transferRules || [];
+        const cntBadge = document.getElementById("trRulesBtnCount");
+        if (cntBadge) cntBadge.textContent = String(rules.length);
+        if (!tbody) return;
         if (!rules.length) {
             tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="padding:14px;">No automation rules configured yet.</td></tr>`;
             return;
@@ -4747,6 +4838,22 @@
             </tr>`;
         }).join("");
     }
+
+    window.openTransferRulesModal = function () {
+        const modal = document.getElementById("transferRulesModal");
+        if (!modal) return;
+        modal.style.display = "flex";
+        if (window.renderIcons) window.renderIcons(modal);
+        syncTransferRuleProfileSelect();
+        syncTransferRuleScopeFields();
+        loadTransferRules();
+        loadTransferRuleLogs();
+    };
+
+    window.closeTransferRulesModal = function () {
+        const modal = document.getElementById("transferRulesModal");
+        if (modal) modal.style.display = "none";
+    };
 
     window.loadTransferRules = async function () {
         try {
@@ -4907,6 +5014,11 @@
             if (errBadge) {
                 errBadge.style.display = errCount > 0 ? "inline-flex" : "none";
                 errBadge.textContent = `${errCount} Error${errCount === 1 ? "" : "s"}`;
+            }
+            const btnErrBadge = document.getElementById("trRulesBtnErrBadge");
+            if (btnErrBadge) {
+                btnErrBadge.style.display = errCount > 0 ? "inline-flex" : "none";
+                btnErrBadge.textContent = `${errCount} Err`;
             }
             if (!logs.length) {
                 tbody.innerHTML = `<tr><td colspan="4" class="empty-state" style="padding:12px;">${window.TL.transferRuleLogsFilter === "error" ? "No automation errors logged." : "No automation activity logged yet."}</td></tr>`;
@@ -5100,6 +5212,8 @@
             document.getElementById("sysMaxConc").value = sys.max_concurrent_downloads || 3;
             document.getElementById("sysSpeedLimit").value = sys.global_speed_limit_kbps ?? 0;
             document.getElementById("sysDefaultQuota").value = sys.default_user_quota_mb ?? 0;
+            const latEl = document.getElementById("sysHighLatencyMs");
+            if (latEl) latEl.value = sys.tor_high_latency_ms ?? 8000;
 
             document.getElementById("sysKillSwitch").checked = sys.tor_strict_killswitch !== false;
             document.getElementById("sysStreamIso").checked = sys.tor_stream_isolation !== false;
@@ -5514,6 +5628,8 @@
         if (updEn) payload.update_check_enabled = updEn.checked;
         const updPre = document.getElementById("sysUpdatePrereleases");
         if (updPre) payload.update_check_include_prereleases = updPre.checked;
+        const latEl = document.getElementById("sysHighLatencyMs");
+        if (latEl) payload.tor_high_latency_ms = Number(latEl.value || 0);
         const ctrlPw = document.getElementById("sysTorCtrlPass").value;
         if (ctrlPw) payload.tor_control_password = ctrlPw;
 
@@ -8515,6 +8631,10 @@
         const relDate = document.getElementById("updateReleaseDate");
         const relNotes = document.getElementById("updateReleaseNotes");
         const writeHint = document.getElementById("updateWritableHint");
+        const manualCmd = document.getElementById("updateManualCmd");
+        const manualSummary = document.getElementById("updateManualSummary");
+        const manualCollapse = document.getElementById("updateManualCollapse");
+        const containerRt = String(st.container_runtime || "").toLowerCase();
 
         if (banner) {
             banner.className = "update-status-banner" + (
@@ -8568,7 +8688,9 @@
                 installBtn.disabled = !st.can_self_update;
                 installBtn.title = st.can_self_update
                     ? `Download & install v${latVer} over Tor`
-                    : "Application directory is not writable by the service user — use manual CLI commands.";
+                    : (containerRt
+                        ? `Disabled inside ${containerRt} containers — rebuild via compose.`
+                        : "Application directory is not writable by the service user — use manual CLI commands.");
             }
         }
         if (dismissBtn) {
@@ -8600,8 +8722,23 @@
                 relSec.style.display = "none";
             }
         }
+        if (manualCmd && manualSummary) {
+            if (containerRt === "docker" || containerRt === "podman") {
+                const label = containerRt === "podman" ? "Podman" : "Docker";
+                manualSummary.textContent = `Container upgrade commands (${label} Compose)`;
+                manualCmd.textContent = `git pull && ${containerRt} compose -f docker/docker-compose.yml up -d --build`;
+                if (manualCollapse && hasUpd) manualCollapse.open = true;
+            } else {
+                manualSummary.textContent = "Manual upgrade commands (CLI / systemd)";
+                manualCmd.textContent = "git pull && ./venv/bin/pip install -r requirements.txt && sudo systemctl restart torloader";
+            }
+        }
         if (writeHint) {
-            if (hasUpd && !st.can_self_update) {
+            if (containerRt === "docker" || containerRt === "podman") {
+                const label = containerRt === "podman" ? "Podman" : "Docker";
+                writeHint.textContent = `Running inside ${label}: in-app file patching is disabled so container rebuilds stay clean. Use the compose command above to upgrade.`;
+                writeHint.style.color = hasUpd ? "var(--accent-amber)" : "var(--text-muted)";
+            } else if (hasUpd && !st.can_self_update) {
                 writeHint.textContent = "Note: In-app install is disabled because the app folder is read-only for the service user.";
                 writeHint.style.color = "var(--accent-amber)";
             } else {

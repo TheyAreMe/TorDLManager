@@ -79,8 +79,8 @@
         </div>
 
         <!-- Manual Upgrade Commands -->
-        <details class="update-manual-collapse">
-            <summary>Manual upgrade commands (CLI / systemd)</summary>
+        <details id="updateManualCollapse" class="update-manual-collapse">
+            <summary id="updateManualSummary">Manual upgrade commands (CLI / systemd)</summary>
             <div class="update-cmd-row">
                 <code id="updateManualCmd" class="mono">git pull &amp;&amp; ./venv/bin/pip install -r requirements.txt &amp;&amp; sudo systemctl restart torloader</code>
                 <button type="button" class="btn btn-xs" onclick="copyUpdateCommand()" title="Copy command">

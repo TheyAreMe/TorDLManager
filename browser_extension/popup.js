@@ -230,11 +230,18 @@ function renderSnapshot(snap) {
         return;
     }
     if (!snap.ok) {
-        torBarTextEl.textContent = "Offline";
-        torBarTextEl.style.color = "var(--tone-red-text)";
+        const isCertBlock = Boolean(snap.certBlockedLikely);
+        torBarTextEl.textContent = isCertBlock ? "HTTPS cert not trusted" : "Offline";
+        torBarTextEl.style.color = isCertBlock ? "var(--tone-amber-text)" : "var(--tone-red-text)";
         torBarMetaEl.textContent = "";
-        queueListEl.innerHTML = `<div class="empty-box is-err">${esc(snap.error || "Server unreachable.")}</div>`;
-        setPill("Offline", "red");
+        const actionRow = isCertBlock
+            ? `<div class="row" style="justify-content:center;gap:6px;margin-top:8px;">
+                <button type="button" class="btn btn-xs btn-amber" data-open-path="/">Open Tab</button>
+                <button type="button" class="btn btn-xs" data-open-path="/settings">Trust Cert</button>
+               </div>`
+            : "";
+        queueListEl.innerHTML = `<div class="empty-box${isCertBlock ? "" : " is-err"}">${esc(snap.error || "Server unreachable.")}${actionRow}</div>`;
+        setPill(isCertBlock ? "Cert / Tab" : "Offline", isCertBlock ? "amber" : "red");
         return;
     }
 
@@ -357,6 +364,14 @@ document.getElementById("btnOpenWebUi").addEventListener("click", () => {
 
 // Queue inline actions (delegated)
 queueListEl.addEventListener("click", async (ev) => {
+    const openBtn = ev.target.closest("button[data-open-path]");
+    if (openBtn) {
+        const p = openBtn.getAttribute("data-open-path") || "/";
+        if (currentAuth && currentAuth.serverUrl && api.tabs && api.tabs.create) {
+            api.tabs.create({ url: `${currentAuth.serverUrl}${p}` }).catch(() => {});
+        }
+        return;
+    }
     const capBtn = ev.target.closest("button[data-cap-pkg]");
     if (capBtn) {
         const pkgId = parseInt(capBtn.getAttribute("data-cap-pkg"), 10);

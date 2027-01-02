@@ -51,7 +51,8 @@ def adaptive_poll():
     Returns Tor RAG telemetry, active download queue, summary counters, and SFTP job status.
     """
     user_filter = request.args.get("user_id", "").strip()
-    tor_status = tor_service.probe_tor_connection(force=False, trigger="auto")
+    tor_raw = tor_service.probe_tor_connection(force=False, trigger="auto")
+    tor_status = tor_service.apply_subsystem_overlay(tor_raw, include_admin=current_user.is_admin)
 
     pkg_query = DownloadPackage.query.filter(DownloadPackage.status.in_(ACTIVE_PACKAGE_STATUSES))
     completed_query = DownloadPackage.query.filter_by(status="completed")

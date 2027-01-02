@@ -30,7 +30,7 @@ from app.plugins.generic_page_scraper import (
     unwrap_redirector_url,
     url_matches_download_extension,
 )
-from app.services.tor_service import TorKillSwitchError, tor_service
+from app.services.tor_service import TorKillSwitchError, is_tor_transport_error, tor_service
 
 TOR_BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
 DEFAULT_SEARCH_ENGINE_URL = "https://lite.duckduckgo.com/lite/"
@@ -1179,13 +1179,30 @@ class TorBrowserService:
                         if total >= max_bytes:
                             break
                     body = b"".join(chunks)
+                    tor_service.record_subsystem_event(
+                        "browser",
+                        ok=True,
+                        via_tor=bool(transport.get("via_tor", True)),
+                        exit_ip=str(transport.get("exit_ip") or ""),
+                        isolation_key=iso_key,
+                        detail="Fetched page via Tor SOCKS5h." if transport.get("via_tor", True) else "Clearnet Override active.",
+                        mode=("isolated" if transport.get("via_tor", True) else "clearnet_override"),
+                    )
                     return cur_url, resp.status_code, dict(resp.headers), body, transport
                 finally:
                     resp.close()
 
             raise RuntimeError("Too many HTTP redirects (>8).")
-        except Exception:
+        except Exception as exc:
             failed = True
+            if is_tor_transport_error(exc):
+                tor_service.record_subsystem_event(
+                    "browser",
+                    ok=False,
+                    via_tor=False,
+                    isolation_key=iso_key,
+                    error=str(exc),
+                )
             raise
         finally:
             if failed:

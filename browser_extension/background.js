@@ -9,7 +9,7 @@
  */
 const api = typeof browser !== "undefined" ? browser : chrome;
 
-const EXT_VERSION = "1.2.0";
+const EXT_VERSION = "1.4.2";
 const STATUS_ALARM_NAME = "tl_status_poll";
 const REMOTE_AUTH_KEY = "tl_remote_auth";
 const REMOTE_SNAPSHOT_KEY = "tl_remote_snapshot";
@@ -281,32 +281,42 @@ function compactPackage(pkg) {
     };
 }
 
-async function findTorLoaderTabForOrigin(serverUrl) {
-    if (!api.tabs || !api.tabs.query) return null;
+async function findTorLoaderTabsForOrigin(serverUrl) {
+    if (!api.tabs || !api.tabs.query) return [];
     let targetOrigin = "";
     try {
         targetOrigin = new URL(serverUrl).origin;
     } catch (_) {
-        return null;
+        return [];
     }
     try {
         const tabs = await api.tabs.query({});
+        const matches = [];
         for (const tab of tabs || []) {
-            if (!tab || !tab.id || !tab.url) continue;
+            if (!tab || !tab.id || !tab.url || tab.discarded) continue;
             try {
                 if (new URL(tab.url).origin === targetOrigin) {
-                    return tab.id;
+                    matches.push(tab);
                 }
             } catch (_) {}
         }
-    } catch (_) {}
-    return null;
+        // Prefer active & fully loaded tabs first
+        matches.sort((a, b) => {
+            const aScore = (a.active ? 2 : 0) + (a.status === "complete" ? 1 : 0);
+            const bScore = (b.active ? 2 : 0) + (b.status === "complete" ? 1 : 0);
+            return bScore - aScore;
+        });
+        return matches.map((t) => t.id);
+    } catch (_) {
+        return [];
+    }
 }
 
 async function fetchJsonWithTabFallback(url, options = {}) {
-    // Prefer an open TorLoader tab on the same origin so self-signed LAN HTTPS certs work seamlessly!
-    const tabId = await findTorLoaderTabForOrigin(url);
-    if (tabId) {
+    // Prefer an open, live TorLoader tab on the same origin so self-signed LAN HTTPS certs work seamlessly.
+    // Try every matching non-discarded tab (active/complete first) in case one tab is stale.
+    const tabIds = await findTorLoaderTabsForOrigin(url);
+    for (const tabId of tabIds) {
         const tabResp = await sendToOriginTab(tabId, {
             type: "TL_EXT_REMOTE_FETCH_VIA_TAB",
             url,
@@ -315,20 +325,26 @@ async function fetchJsonWithTabFallback(url, options = {}) {
             body: options.body
         });
         if (tabResp && tabResp.relayed) {
-            return { ok: true, status: tabResp.status, data: tabResp.data || {} };
+            return { ok: true, status: tabResp.status, data: tabResp.data || {}, viaTab: true };
         }
     }
-    // Fallback: direct service-worker fetch (works when cert is trusted or no tab is open)
+    // Fallback: direct service-worker fetch (works for trusted HTTPS / Let's Encrypt or plain HTTP)
     try {
         const resp = await fetch(url, {
             method: options.method || "GET",
             headers: options.headers || {},
+            credentials: "omit",
             body: options.body
         });
         const data = await resp.json().catch(() => ({ ok: false, error: `HTTP ${resp.status}` }));
-        return { ok: true, status: resp.status, data };
+        return { ok: true, status: resp.status, data, viaTab: false };
     } catch (err) {
-        return { ok: false, networkError: true, error: (err && err.message) || "Network error" };
+        return {
+            ok: false,
+            networkError: true,
+            hadOpenTab: tabIds.length > 0,
+            error: (err && err.message) || "Network error"
+        };
     }
 }
 
@@ -345,16 +361,24 @@ async function remoteFetch(path, options = {}, explicitAuth = null) {
         headers["Content-Type"] = "application/json";
         body = JSON.stringify(options.json);
     }
-    const res = await fetchJsonWithTabFallback(`${auth.serverUrl}${path}`, {
+    const targetUrl = `${auth.serverUrl}${path}`;
+    const res = await fetchJsonWithTabFallback(targetUrl, {
         method: options.method || "GET",
         headers,
         body
     });
     if (!res.ok) {
+        const isHttps = targetUrl.startsWith("https://");
+        const certBlockedLikely = Boolean(isHttps && !res.hadOpenTab && auth.lastOkViaTab);
         return {
             ok: false,
             networkError: true,
-            error: `Cannot reach server (${res.error}). For self-signed HTTPS, keep a trusted TorLoader tab open.`
+            certBlockedLikely,
+            error: certBlockedLikely
+                ? "Self-signed HTTPS needs a trusted cert or an open TorLoader tab. Import torloader.crt in Settings → HTTPS / SSL to stay connected without a tab."
+                : (isHttps
+                    ? `Cannot reach server (${res.error}). If using self-signed HTTPS, import torloader.crt into your OS/browser trust store or open a TorLoader tab.`
+                    : `Cannot reach server (${res.error}).`)
         };
     }
     if (res.status === 401) {
@@ -362,6 +386,13 @@ async function remoteFetch(path, options = {}, explicitAuth = null) {
         await saveRemoteSnapshot(null);
         setBadge("!", "#ef4444");
         return { ok: false, authExpired: true, error: "Session expired or revoked. Sign in again." };
+    }
+    if (res.viaTab && !auth.lastOkViaTab) {
+        auth.lastOkViaTab = true;
+        await saveRemoteAuth(auth);
+    } else if (!res.viaTab && auth.lastOkViaTab) {
+        auth.lastOkViaTab = false;
+        await saveRemoteAuth(auth);
     }
     return Object.assign({ status: res.status }, res.data);
 }
@@ -414,7 +445,9 @@ async function refreshRemoteStatus(emitNotifications = false) {
     }
     const res = await remoteFetch("/api/poll", { method: "GET" }, auth);
     if (!res.ok) {
-        if (res.networkError) {
+        if (res.certBlockedLikely) {
+            setBadge("!", "#f59e0b");
+        } else if (res.networkError) {
             setBadge("!", "#ef4444");
         }
         const snap = {
@@ -424,7 +457,8 @@ async function refreshRemoteStatus(emitNotifications = false) {
             username: auth.username || "",
             error: res.error || "Connection error",
             authExpired: Boolean(res.authExpired),
-            networkError: Boolean(res.networkError)
+            networkError: Boolean(res.networkError),
+            certBlockedLikely: Boolean(res.certBlockedLikely)
         };
         await saveRemoteSnapshot(res.authExpired ? null : snap);
         return snap;
@@ -902,11 +936,14 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 body: JSON.stringify({ username, password, device_label: deviceLabel })
             });
             if (!res.ok) {
+                const isHttps = norm.url.startsWith("https://");
                 sendResponse({
                     ok: false,
                     networkError: true,
                     serverUrl: norm.url,
-                    error: `Cannot reach server (${res.error}). For self-signed HTTPS, keep a trusted TorLoader tab open and reload it.`
+                    error: isHttps
+                        ? `Cannot reach server (${res.error}). For self-signed HTTPS, import torloader.crt into your OS/browser trust store or open a trusted TorLoader tab and reload it.`
+                        : `Cannot reach server (${res.error}).`
                 });
                 return;
             }
@@ -928,7 +965,8 @@ api.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 tokenId: data.token_id || null,
                 username: (data.user && data.user.username) || username,
                 serverVersion: data.server_version || "",
-                notificationsEnabled: true
+                notificationsEnabled: true,
+                lastOkViaTab: Boolean(res.viaTab)
             };
             await saveRemoteAuth(auth);
             ensureStatusAlarm();

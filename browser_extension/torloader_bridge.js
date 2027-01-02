@@ -9,7 +9,7 @@
 
     const api = typeof browser !== "undefined" ? browser : chrome;
 
-    const EXT_VERSION = "1.2.0";
+    const EXT_VERSION = "1.4.2";
 
     // Advertise presence via DOM attribute + postMessage (works cleanly across isolated worlds)
     document.documentElement.dataset.tlExtensionReady = EXT_VERSION;

@@ -192,4 +192,4 @@ def test_companion_extension_zip_contains_updated_files(admin_client):
             "captcha_isolator.js",
         ):
             assert f"torloader-companion-extension/{fn}" in names
-        assert '"version": "1.2.0"' in zf.read("torloader-companion-extension/manifest.json").decode("utf-8")
+        assert '"version": "1.4.2"' in zf.read("torloader-companion-extension/manifest.json").decode("utf-8")

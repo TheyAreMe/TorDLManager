@@ -37,7 +37,7 @@ from flask import current_app
 
 from app.extensions import db
 from app.models.setting import Setting
-from app.services.tor_service import TorKillSwitchError, tor_service
+from app.services.tor_service import TorKillSwitchError, is_tor_transport_error, tor_service
 
 logger = logging.getLogger(__name__)
 
@@ -176,8 +176,25 @@ def _is_preserved_rel_path(rel_posix: str, target_exists: bool) -> bool:
     return False
 
 
+def _is_container_env() -> str:
+    """Returns 'podman', 'docker', or '' when running on bare metal / systemd."""
+    explicit = os.environ.get("TORLOADER_IN_CONTAINER", "").strip().lower()
+    if explicit in ("podman", "docker"):
+        return explicit
+    if os.environ.get("TORLOADER_IN_DOCKER", "").strip().lower() in ("1", "true", "yes", "on"):
+        return "docker"
+    if Path("/run/.containerenv").exists():
+        return "podman"
+    if Path("/.dockerenv").exists():
+        return "docker"
+    return ""
+
+
 def _detect_restart_mode() -> str:
-    """Returns 'gunicorn' | 'systemd' | 'manual'."""
+    """Returns 'docker' | 'podman' | 'gunicorn' | 'systemd' | 'manual'."""
+    container_rt = _is_container_env()
+    if container_rt:
+        return container_rt
     if os.environ.get("SERVER_SOFTWARE", "").lower().startswith("gunicorn") or "GUNICORN_CMD_ARGS" in os.environ:
         return "gunicorn"
     # Check process title / parent cmdline on Linux
@@ -348,6 +365,7 @@ class UpdateService:
             source = str(release.get("source") or "")
             via_tor = bool(release.get("via_tor", True))
 
+        container_rt = _is_container_env()
         return {
             "enabled": enabled,
             "include_prereleases": Setting.get_bool("update_check_include_prereleases", False),
@@ -364,6 +382,8 @@ class UpdateService:
             "checked_at": last_ts,
             "via_tor": via_tor,
             "source": source,
+            "install_mode": _detect_restart_mode(),
+            "container_runtime": container_rt,
             "release": (
                 {
                     "tag_name": release.get("tag_name", ""),
@@ -379,6 +399,7 @@ class UpdateService:
             ),
             "can_self_update": bool(
                 update_available
+                and not container_rt
                 and os.access(current_app.config["BASE_DIR"], os.W_OK)
                 and os.access(Path(current_app.config["BASE_DIR"]) / "app", os.W_OK)
             ),
@@ -455,48 +476,68 @@ class UpdateService:
                     return url
         return ""
 
-    def _redirect_fallback(self, sess: requests.Session, repo: str, via_tor: bool) -> dict | None:
+    def _redirect_fallback(self, sess: requests.Session | None, repo: str, via_tor: bool, iso_key: str = "") -> dict | None:
         """Fallback using github.com/releases/latest 302 Location (no REST API rate limit)."""
         url = f"https://github.com/{repo}/releases/latest"
-        resp = sess.get(url, timeout=(8.0, 12.0), allow_redirects=False)
+        local_sess = sess
+        owns_sess = False
         try:
-            if resp.status_code not in (301, 302, 303, 307, 308):
-                return None
-            loc = resp.headers.get("Location", "")
-            m = _TAG_LOC_RE.search(loc)
-            if not m:
-                return None
-            tag = m.group(1).strip()
-            if not parse_semver(tag):
-                return None
-            return {
-                "tag_name": tag,
-                "name": f"Release {tag}",
-                "html_url": _safe_github_url(
-                    f"https://github.com/{repo}/releases/tag/{tag}",
-                    f"https://github.com/{repo}/releases",
-                ),
-                "tarball_url": f"https://api.github.com/repos/{repo}/tarball/{tag}",
-                "checksum_url": "",
-                "published_at": "",
-                "prerelease": "-" in tag,
-                "body": "Release details fetched via redirect fallback (GitHub API rate limit hit on this Tor exit node).",
-                "source": "github_redirect",
-                "via_tor": via_tor,
-            }
+            if local_sess is None:
+                local_sess, transport = tor_service.build_http_session(
+                    isolation_key=iso_key or f"update_fb_{int(time.monotonic() * 1000) % 99999}",
+                    extra_headers={"User-Agent": f"TorLoader/{current_app.config.get('APP_VERSION', '0.0.0')}"},
+                )
+                via_tor = bool(transport.get("via_tor", via_tor))
+                owns_sess = True
+            resp = local_sess.get(url, timeout=(18.0, 20.0), allow_redirects=False)
+            try:
+                if resp.status_code not in (301, 302, 303, 307, 308):
+                    return None
+                loc = resp.headers.get("Location", "")
+                m = _TAG_LOC_RE.search(loc)
+                if not m:
+                    return None
+                tag = m.group(1).strip()
+                if not parse_semver(tag):
+                    return None
+                return {
+                    "tag_name": tag,
+                    "name": f"Release {tag}",
+                    "html_url": _safe_github_url(
+                        f"https://github.com/{repo}/releases/tag/{tag}",
+                        f"https://github.com/{repo}/releases",
+                    ),
+                    "tarball_url": f"https://api.github.com/repos/{repo}/tarball/{tag}",
+                    "checksum_url": "",
+                    "published_at": "",
+                    "prerelease": "-" in tag,
+                    "body": "Release details fetched via redirect fallback (GitHub API rate-limited or timed out on this Tor exit node).",
+                    "source": "github_redirect",
+                    "via_tor": via_tor,
+                }
+            finally:
+                resp.close()
+        except Exception:
+            return None
         finally:
-            resp.close()
+            if owns_sess and local_sess is not None:
+                try:
+                    local_sess.close()
+                except Exception:
+                    pass
 
     def check_for_updates(self, force: bool = False, _already_locked: bool = False) -> dict:
         if not force and not self._is_enabled():
             return self.get_cached_status()
 
         now_mono = time.monotonic()
+        last_st_cached = Setting.get_str("update_check_last_status", "")
+        cooldown = 5.0 if last_st_cached in ("unreachable", "rate_limited") else _MANUAL_CHECK_COOLDOWN_SEC
         with self._lock:
             if not _already_locked:
                 if self._checking:
                     return self.get_cached_status()
-                if force and (now_mono - self._last_manual_check_mono) < _MANUAL_CHECK_COOLDOWN_SEC:
+                if force and (now_mono - self._last_manual_check_mono) < cooldown:
                     return self.get_cached_status()
                 self._checking = True
             if force:
@@ -506,128 +547,196 @@ class UpdateService:
         current_ver = str(current_app.config.get("APP_VERSION", "0.0.0"))
         include_pre = Setting.get_bool("update_check_include_prereleases", False)
         etag = Setting.get_str("update_check_etag", "")
-        sess = None
+        api_url = (
+            f"https://api.github.com/repos/{repo}/releases?per_page=8"
+            if include_pre
+            else f"https://api.github.com/repos/{repo}/releases/latest"
+        )
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": f"TorLoader/{current_ver}",
+        }
+        if etag and not include_pre and not force:
+            headers["If-None-Match"] = etag
+
+        salt = int(time.monotonic() * 1000) % 99999
+        attempt_keys = (
+            [f"update_check_{salt}", f"update_check_r2_{salt}"]
+            if force
+            else ["update_check", f"update_check_r2_{salt}"]
+        )
+        last_req_exc: Exception | None = None
+        last_via_tor = True
         try:
-            headers = {
-                "Accept": "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-                "User-Agent": f"TorLoader/{current_ver}",
-            }
-            if etag and not include_pre and not force:
-                headers["If-None-Match"] = etag
+            for iso_key in attempt_keys:
+                sess = None
+                try:
+                    sess, transport = tor_service.build_http_session(
+                        isolation_key=iso_key,
+                        extra_headers=headers,
+                    )
+                    via_tor = bool(transport.get("via_tor", True))
+                    last_via_tor = via_tor
+                    resp = sess.get(api_url, timeout=(18.0, 25.0))
+                except TorKillSwitchError:
+                    raise
+                except requests.RequestException as exc:
+                    last_req_exc = exc
+                    if sess is not None:
+                        try:
+                            sess.close()
+                        except Exception:
+                            pass
+                    continue
 
-            sess, transport = tor_service.build_http_session(
-                isolation_key="update_check",
-                extra_headers=headers,
-            )
-            via_tor = bool(transport.get("via_tor", True))
+                tor_service.record_subsystem_event(
+                    "updates",
+                    ok=True,
+                    via_tor=via_tor,
+                    exit_ip=str(transport.get("exit_ip") or ""),
+                    isolation_key=iso_key,
+                    detail="GitHub release check via Tor SOCKS5h." if via_tor else "Clearnet Override active.",
+                    mode=("isolated" if via_tor else "clearnet_override"),
+                )
+                try:
+                    if resp.status_code == 304:
+                        Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
+                        Setting.set_val("update_check_last_error", "", "str")
+                        existing = Setting.get_json("update_check_latest_json", default={})
+                        tag = existing.get("tag_name", "") if isinstance(existing, dict) else ""
+                        new_st = "update_available" if (tag and is_newer_version(tag, current_ver)) else "up_to_date"
+                        Setting.set_val("update_check_last_status", new_st, "str")
+                    elif resp.status_code == 200:
+                        payload = resp.json()
+                        item = None
+                        if isinstance(payload, list):
+                            for entry in payload:
+                                if isinstance(entry, dict) and not entry.get("draft"):
+                                    item = entry
+                                    break
+                        elif isinstance(payload, dict) and not payload.get("draft"):
+                            item = payload
 
-            api_url = (
-                f"https://api.github.com/repos/{repo}/releases?per_page=8"
-                if include_pre
-                else f"https://api.github.com/repos/{repo}/releases/latest"
-            )
-            resp = sess.get(api_url, timeout=(10.0, 15.0))
-            try:
-                if resp.status_code == 304:
-                    Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
-                    Setting.set_val("update_check_last_error", "", "str")
-                    existing = Setting.get_json("update_check_latest_json", default={})
-                    tag = existing.get("tag_name", "") if isinstance(existing, dict) else ""
-                    new_st = "update_available" if (tag and is_newer_version(tag, current_ver)) else "up_to_date"
-                    Setting.set_val("update_check_last_status", new_st, "str")
-                elif resp.status_code == 200:
-                    payload = resp.json()
-                    item = None
-                    if isinstance(payload, list):
-                        for entry in payload:
-                            if isinstance(entry, dict) and not entry.get("draft"):
-                                item = entry
-                                break
-                    elif isinstance(payload, dict) and not payload.get("draft"):
-                        item = payload
-
-                    if not item or not item.get("tag_name"):
+                        if not item or not item.get("tag_name"):
+                            Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
+                            Setting.set_val("update_check_last_status", "no_releases", "str")
+                            Setting.set_val("update_check_last_error", "", "str")
+                        else:
+                            tag = str(item.get("tag_name") or "").strip()
+                            rel = {
+                                "tag_name": tag,
+                                "name": str(item.get("name") or tag).strip()[:160],
+                                "html_url": _safe_github_url(
+                                    item.get("html_url", ""),
+                                    f"https://github.com/{repo}/releases/tag/{tag}",
+                                ),
+                                "tarball_url": _safe_github_url(
+                                    item.get("tarball_url", ""),
+                                    f"https://api.github.com/repos/{repo}/tarball/{tag}",
+                                ),
+                                "checksum_url": self._extract_checksum_asset_url(item.get("assets") or [], tag),
+                                "published_at": str(item.get("published_at") or "").strip(),
+                                "prerelease": bool(item.get("prerelease", False)),
+                                "body": str(item.get("body") or "")[:_MAX_NOTES_CHARS],
+                                "source": "github_api",
+                                "via_tor": via_tor,
+                            }
+                            new_etag = (resp.headers.get("ETag") or "").strip()
+                            if new_etag and not include_pre:
+                                Setting.set_val("update_check_etag", new_etag, "str")
+                            Setting.set_val("update_check_latest_json", rel, "json")
+                            Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
+                            Setting.set_val("update_check_last_error", "", "str")
+                            Setting.set_val(
+                                "update_check_last_status",
+                                "update_available" if is_newer_version(tag, current_ver) else "up_to_date",
+                                "str",
+                            )
+                    elif resp.status_code == 404:
                         Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
                         Setting.set_val("update_check_last_status", "no_releases", "str")
                         Setting.set_val("update_check_last_error", "", "str")
-                    else:
-                        tag = str(item.get("tag_name") or "").strip()
-                        rel = {
-                            "tag_name": tag,
-                            "name": str(item.get("name") or tag).strip()[:160],
-                            "html_url": _safe_github_url(
-                                item.get("html_url", ""),
-                                f"https://github.com/{repo}/releases/tag/{tag}",
-                            ),
-                            "tarball_url": _safe_github_url(
-                                item.get("tarball_url", ""),
-                                f"https://api.github.com/repos/{repo}/tarball/{tag}",
-                            ),
-                            "checksum_url": self._extract_checksum_asset_url(item.get("assets") or [], tag),
-                            "published_at": str(item.get("published_at") or "").strip(),
-                            "prerelease": bool(item.get("prerelease", False)),
-                            "body": str(item.get("body") or "")[:_MAX_NOTES_CHARS],
-                            "source": "github_api",
-                            "via_tor": via_tor,
-                        }
-                        new_etag = (resp.headers.get("ETag") or "").strip()
-                        if new_etag and not include_pre:
-                            Setting.set_val("update_check_etag", new_etag, "str")
-                        Setting.set_val("update_check_latest_json", rel, "json")
+                    elif resp.status_code in (403, 429):
+                        fb = self._redirect_fallback(sess, repo, via_tor=via_tor)
                         Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
-                        Setting.set_val("update_check_last_error", "", "str")
-                        Setting.set_val(
-                            "update_check_last_status",
-                            "update_available" if is_newer_version(tag, current_ver) else "up_to_date",
-                            "str",
-                        )
-                elif resp.status_code == 404:
-                    Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
-                    Setting.set_val("update_check_last_status", "no_releases", "str")
-                    Setting.set_val("update_check_last_error", "", "str")
-                elif resp.status_code in (403, 429):
-                    fb = self._redirect_fallback(sess, repo, via_tor=via_tor)
-                    Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
-                    if fb:
-                        Setting.set_val("update_check_latest_json", fb, "json")
-                        Setting.set_val("update_check_last_error", "", "str")
-                        Setting.set_val(
-                            "update_check_last_status",
-                            "update_available" if is_newer_version(fb["tag_name"], current_ver) else "up_to_date",
-                            "str",
-                        )
+                        if fb:
+                            Setting.set_val("update_check_latest_json", fb, "json")
+                            Setting.set_val("update_check_last_error", "", "str")
+                            Setting.set_val(
+                                "update_check_last_status",
+                                "update_available" if is_newer_version(fb["tag_name"], current_ver) else "up_to_date",
+                                "str",
+                            )
+                        else:
+                            Setting.set_val("update_check_last_status", "rate_limited", "str")
+                            Setting.set_val(
+                                "update_check_last_error",
+                                "GitHub API rate limit reached on this Tor exit node. Rotate exit or try again later.",
+                                "str",
+                            )
                     else:
-                        Setting.set_val("update_check_last_status", "rate_limited", "str")
-                        Setting.set_val(
-                            "update_check_last_error",
-                            "GitHub API rate limit reached on this Tor exit node. Rotate exit or try again later.",
-                            "str",
-                        )
-                else:
+                        Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
+                        Setting.set_val("update_check_last_status", "unreachable", "str")
+                        Setting.set_val("update_check_last_error", f"GitHub returned HTTP {resp.status_code}.", "str")
+                finally:
+                    resp.close()
+                    if sess is not None:
+                        try:
+                            sess.close()
+                        except Exception:
+                            pass
+                last_req_exc = None
+                break
+
+            # Both API circuits timed out / failed -> try redirect fallback on a fresh circuit!
+            if last_req_exc is not None:
+                fb = self._redirect_fallback(None, repo, via_tor=last_via_tor, iso_key=f"update_fb_{salt}")
+                if fb:
+                    tor_service.record_subsystem_event(
+                        "updates",
+                        ok=True,
+                        via_tor=fb["via_tor"],
+                        isolation_key=f"update_fb_{salt}",
+                        detail="Reached GitHub via redirect fallback on fresh Tor circuit.",
+                        mode=("isolated" if fb["via_tor"] else "clearnet_override"),
+                    )
+                    Setting.set_val("update_check_latest_json", fb, "json")
                     Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
-                    Setting.set_val("update_check_last_status", "unreachable", "str")
-                    Setting.set_val("update_check_last_error", f"GitHub returned HTTP {resp.status_code}.", "str")
-            finally:
-                resp.close()
+                    Setting.set_val("update_check_last_error", "", "str")
+                    Setting.set_val(
+                        "update_check_last_status",
+                        "update_available" if is_newer_version(fb["tag_name"], current_ver) else "up_to_date",
+                        "str",
+                    )
+                else:
+                    raise last_req_exc
         except TorKillSwitchError as exc:
+            tor_service.record_subsystem_event("updates", ok=False, via_tor=False, isolation_key="update_check", error=str(exc))
             Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
             Setting.set_val("update_check_last_status", "unreachable", "str")
             Setting.set_val("update_check_last_error", f"Blocked by Tor Kill-Switch: {exc}", "str")
-        except requests.RequestException as exc:
+        except requests.Timeout:
+            friendly = (
+                "Timed out reaching GitHub over Tor on two circuits (this exit node may be slow or blocked by GitHub). "
+                "Click Check Now to retry on a fresh circuit."
+            )
+            tor_service.record_subsystem_event("updates", ok=False, via_tor=False, isolation_key="update_check", error=friendly)
             Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
             Setting.set_val("update_check_last_status", "unreachable", "str")
-            Setting.set_val("update_check_last_error", f"Could not reach GitHub over Tor: {exc}", "str")
+            Setting.set_val("update_check_last_error", friendly, "str")
+        except requests.RequestException as exc:
+            friendly = "Could not reach GitHub over Tor (network/proxy error on exit node). Click Check Now to retry."
+            if is_tor_transport_error(exc):
+                tor_service.record_subsystem_event("updates", ok=False, via_tor=False, isolation_key="update_check", error=friendly)
+            Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
+            Setting.set_val("update_check_last_status", "unreachable", "str")
+            Setting.set_val("update_check_last_error", friendly, "str")
         except Exception as exc:
             Setting.set_val("update_check_last_ts", _utcnow_iso(), "str")
             Setting.set_val("update_check_last_status", "unreachable", "str")
             Setting.set_val("update_check_last_error", str(exc)[:240], "str")
         finally:
-            if sess is not None:
-                try:
-                    sess.close()
-                except Exception:
-                    pass
             if not _already_locked:
                 with self._lock:
                     self._checking = False
@@ -747,6 +856,15 @@ class UpdateService:
             threading.Thread(target=_do_restart, name="torloader-self-restart", daemon=True).start()
 
     def start_install(self, app, target_tag: str = "", force_interrupt: bool = False) -> tuple[bool, str, dict]:
+        container_rt = _is_container_env()
+        if container_rt:
+            compose_cmd = f"{container_rt} compose -f docker/docker-compose.yml up -d --build"
+            return (
+                False,
+                f"In-app self-update is disabled inside {container_rt.title()} containers. Rebuild with: {compose_cmd}",
+                self.get_install_status(),
+            )
+
         with self._lock:
             if self._installing:
                 return False, "An update installation is already in progress.", self.get_install_status()

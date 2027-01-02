@@ -1,15 +1,15 @@
 <!-- Tor Network RAG Diagnostics, Active Verification & Circuit Rotation Modal -->
-<div id="torModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Tor Network Diagnostics">
+<div id="torModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="Tor Network Diagnostics" onclick="if(event.target===this)closeTorModal()">
     <div class="modal-card" style="max-width: 1080px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="Tor" style="width: 28px; height: 28px;">
-                <div>
+        <div class="tor-modal-hdr">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <img src="{{ url_for('static', filename='img/torloader-logo.svg') }}" alt="Tor" style="width: 28px; height: 28px; flex-shrink: 0;">
+                <div style="min-width: 0;">
                     <h2 style="font-size: 1.08rem; font-weight: 800;">Tor Circuit &amp; Exit-Node Telemetry</h2>
                     <div style="font-size: 0.76rem; color: var(--text-muted);">Live SOCKS5h verification, exit relay metadata, and Strict Kill-Switch status</div>
                 </div>
             </div>
-            <button type="button" class="btn btn-sm" onclick="closeTorModal()"><i data-icon="x" data-size="15"></i></button>
+            <button type="button" class="btn btn-sm" onclick="closeTorModal()" title="Close" aria-label="Close"><i data-icon="x" data-size="15"></i></button>
         </div>
 
         <div id="torModalBanner" class="legal-section-card" style="margin-bottom: 14px;">
@@ -55,6 +55,19 @@
             </div>
             <div id="torDiagCtrlDetail" class="mono" style="font-size: 0.76rem; color: var(--text-secondary); margin-top: 5px; word-break: break-word;">—</div>
             <div id="torDiagHopsRow" style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px;"></div>
+        </div>
+
+        <div id="torDiagSubsystemsCard" class="legal-section-card" style="margin-bottom: 14px; padding: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                <div>
+                    <span class="stat-label" style="margin: 0;">Per-Section SOCKS Connections</span>
+                    <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">Isolated Tor circuits per subsystem (intentional Direct LAN SFTP stays neutral and keeps global status GREEN).</div>
+                </div>
+                <button type="button" id="btnTestAllSubsystems" class="btn btn-xs" onclick="triggerSubsystemTest('all', this)">
+                    <i data-icon="refresh-cw" data-size="12"></i> Test All Sections
+                </button>
+            </div>
+            <div id="torDiagSubsystemsGrid" class="tor-subsys-grid"></div>
         </div>
 
         <div>

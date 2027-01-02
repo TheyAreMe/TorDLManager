@@ -1,0 +1,192 @@
+<!-- Post-Download Automation Rules & Error Log Modal -->
+<div id="transferRulesModal" class="modal-overlay" style="display: none;" role="dialog" aria-modal="true"
+    aria-label="Post-Download Automation Rules" onclick="if(event.target===this)closeTransferRulesModal()">
+    <div class="modal-card" style="max-width: 1080px;">
+        <div class="tor-modal-hdr">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <span class="badge-pill badge-indigo" style="padding: 6px 8px; flex-shrink: 0;">
+                    <i data-icon="zap" data-size="16"></i>
+                </span>
+                <div style="min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <h2 style="font-size: 1.06rem; font-weight: 800;">Post-Download Automation Rules</h2>
+                        <button type="button" id="trRulesErrorCountBadge" class="badge-pill badge-red"
+                            style="display: none; cursor: pointer;" onclick="filterTransferRuleLogs('error')"
+                            title="Show recent automation errors">0 Errors</button>
+                    </div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted);">
+                        SFTP / FTPS / FTP post-download transfers &amp; error log
+                    </div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                <button type="button" class="btn btn-xs" onclick="loadTransferRules(); loadTransferRuleLogs();" title="Refresh rules &amp; log">
+                    <i data-icon="refresh-cw" data-size="13"></i> Refresh
+                </button>
+                <button type="button" class="btn btn-sm" onclick="closeTransferRulesModal()" title="Close" aria-label="Close">
+                    <i data-icon="x" data-size="15"></i>
+                </button>
+            </div>
+        </div>
+
+        <div id="transferRulesCard">
+            <div class="table-wrap" style="margin-bottom: 14px;">
+                <table class="data-table transfer-rules-table">
+                    <thead>
+                        <tr>
+                            <th>Rule</th>
+                            <th>Trigger</th>
+                            <th>Action</th>
+                            <th>Runs</th>
+                            <th>Status</th>
+                            <th style="text-align: right;">Controls</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transferRulesTableBody">
+                        <tr>
+                            <td colspan="6" class="empty-state" style="padding: 14px;">No automation rules configured yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Inline Add / Edit Rule Form -->
+            <form id="trRuleForm" class="tr-rule-form-wrap" onsubmit="submitTransferRuleForm(event)">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <div id="trRuleFormTitle" style="font-size: 0.84rem; font-weight: 800;">Add Automation Rule</div>
+                    <span id="trRuleNoProfilesHint" class="badge-pill badge-amber"
+                        style="display: none; font-size: 0.7rem;">Save a ★ Favourite server on the SFTP tab first</span>
+                </div>
+                <input type="hidden" id="trRuleEditId" value="">
+
+                <div class="tr-rule-form-grid">
+                    <div class="tr-field">
+                        <label for="trRuleName">Rule Name</label>
+                        <input type="text" id="trRuleName" class="form-input" placeholder="e.g. Move MKVs to NAS"
+                            maxlength="140" required>
+                    </div>
+                    <div class="tr-field">
+                        <label for="trRuleScope">Trigger Scope</label>
+                        <select id="trRuleScope" class="form-select" onchange="syncTransferRuleScopeFields()">
+                            <option value="item">Single Download (Item)</option>
+                            <option value="package">Whole Package</option>
+                        </select>
+                    </div>
+                    <div class="tr-field">
+                        <label for="trRuleProfileSelect">Target Remote Server</label>
+                        <select id="trRuleProfileSelect" class="form-select" required>
+                            <option value="">-- Select Saved Favourite --</option>
+                        </select>
+                    </div>
+                    <div class="tr-field">
+                        <label for="trRuleRemoteDir">Remote Folder</label>
+                        <div style="display: flex; gap: 5px;">
+                            <input type="text" id="trRuleRemoteDir" class="form-input mono" value="/"
+                                placeholder="/incoming/media" style="min-width: 0; flex: 1;">
+                            <button type="button" class="btn btn-xs" onclick="useCurrentRemoteDirForRule()"
+                                title="Use currently open remote directory" style="white-space: nowrap;">Use Current</button>
+                        </div>
+                    </div>
+                    <div class="tr-field tr-field-sm">
+                        <label for="trRulePriority">Priority</label>
+                        <input type="number" id="trRulePriority" class="form-input mono" value="100" min="0" max="9999"
+                            title="Lower number executes first">
+                    </div>
+                </div>
+
+                <div class="tr-rule-form-grid tr-rule-cond-grid" style="margin-top: 8px;">
+                    <div class="tr-field">
+                        <label for="trRuleCategory">File Category <span class="tr-item-only-hint">(Item)</span></label>
+                        <select id="trRuleCategory" class="form-select">
+                            <option value="">Any file type</option>
+                            <option value="video">Video</option>
+                            <option value="archive">Archive</option>
+                            <option value="audio">Audio</option>
+                            <option value="image">Image</option>
+                            <option value="document">Document</option>
+                            <option value="executable">Executable / ISO</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div class="tr-field">
+                        <label for="trRuleFilenamePattern">Filename Pattern <span class="tr-item-only-hint">(Glob/Regex)</span></label>
+                        <input type="text" id="trRuleFilenamePattern" class="form-input mono"
+                            placeholder="e.g. *.mkv or \.part1\.rar$" maxlength="255">
+                    </div>
+                    <div class="tr-field">
+                        <label for="trRulePackagePattern">Package Pattern (Glob/Regex)</label>
+                        <input type="text" id="trRulePackagePattern" class="form-input mono"
+                            placeholder="Optional package name filter" maxlength="255">
+                    </div>
+                    <div class="tr-field tr-field-sm">
+                        <label for="trRuleMinMb">Min Size (MB)</label>
+                        <input type="number" id="trRuleMinMb" class="form-input mono" min="0" step="1" placeholder="Any">
+                    </div>
+                    <div class="tr-field tr-field-sm">
+                        <label for="trRuleMaxMb">Max Size (MB)</label>
+                        <input type="number" id="trRuleMaxMb" class="form-input mono" min="0" step="1" placeholder="Any">
+                    </div>
+                </div>
+
+                <div class="tr-rule-options-row">
+                    <label class="tr-rule-check">
+                        <input type="checkbox" id="trRulePreserveSubfolder">
+                        <span>Preserve Vault subfolder</span>
+                    </label>
+                    <label class="tr-rule-check" style="color: var(--accent-amber);">
+                        <input type="checkbox" id="trRuleDeleteAfter">
+                        <span>Delete original file in Vault after all matching uploads verify</span>
+                    </label>
+                    <label class="tr-rule-check">
+                        <input type="checkbox" id="trRuleCleanupEmpty" checked>
+                        <span>Remove emptied Vault subfolder</span>
+                    </label>
+                    <label class="tr-rule-check">
+                        <input type="checkbox" id="trRuleEnabled" checked>
+                        <span>Rule enabled</span>
+                    </label>
+                </div>
+
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px;">
+                    <button type="submit" id="btnTrRuleSubmit" class="btn btn-primary btn-sm">+ Add Automation Rule</button>
+                    <button type="button" id="btnTrRuleCancel" class="btn btn-sm" style="display: none;"
+                        onclick="resetTransferRuleForm()">Cancel Edit</button>
+                </div>
+            </form>
+
+            <!-- Compact Persistent Automation Activity & Error Log -->
+            <div class="tr-rule-log-panel" id="trRuleLogPanel">
+                <div class="tr-rule-log-header">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span style="font-size: 0.82rem; font-weight: 800;">Automation Activity &amp; Error Log</span>
+                        <span id="trRuleLogTotalBadge" class="badge-pill" style="font-size: 0.68rem;">0</span>
+                    </div>
+                    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <button type="button" id="btnTrLogAll" class="btn btn-xs btn-primary"
+                            onclick="filterTransferRuleLogs('all')">All</button>
+                        <button type="button" id="btnTrLogErrors" class="btn btn-xs"
+                            onclick="filterTransferRuleLogs('error')">Errors Only</button>
+                        <button type="button" class="btn btn-xs" onclick="clearTransferRuleLogs()">Clear Log</button>
+                    </div>
+                </div>
+                <div class="tr-rule-log-scroll">
+                    <table class="data-table tr-rule-log-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 120px;">Time</th>
+                                <th style="width: 72px;">Level</th>
+                                <th style="width: 150px;">Rule</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trRuleLogsTableBody">
+                            <tr>
+                                <td colspan="4" class="empty-state" style="padding: 12px;">No automation activity logged yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

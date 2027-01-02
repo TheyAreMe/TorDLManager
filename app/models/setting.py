@@ -20,6 +20,7 @@ DEFAULT_SETTINGS: dict[str, tuple[str, str]] = {
     "tor_admin_clearnet_override": ("false", "bool"),
     "tor_stream_isolation": ("true", "bool"),
     "tor_auto_rotate_on_ratelimit": ("true", "bool"),
+    "tor_high_latency_ms": ("8000", "int"),
     "max_concurrent_downloads": ("3", "int"),
     "global_speed_limit_kbps": ("0", "int"),
     "allow_lan_direct_transfer": ("true", "bool"),

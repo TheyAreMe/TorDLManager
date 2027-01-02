@@ -92,23 +92,36 @@
         <div id="legalPane-attributions" class="legal-pane" style="display: none;">
             <div class="legal-section-card">
                 <h3><i data-icon="layers" data-size="15"></i> Open-Source Libraries &amp; Core Technologies</h3>
-                <p>TorLoader gratefully acknowledges the following open-source projects:</p>
+                <p>TorLoader gratefully acknowledges the following open-source projects, datasets, and system tools:</p>
                 <div class="attribution-grid">
-                    <div class="attribution-item"><strong>The Tor Project, Stem &amp; Onionoo</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD / LGPL-3.0 • Anonymizing overlay network, Python controller &amp; relay directory API</div></div>
-                    <div class="attribution-item"><strong>Natural Earth</strong><div style="font-size:0.74rem;color:var(--text-muted);">Public Domain / CC0 • 110m Admin-0 world map geometry &amp; country centroids (GeoJS / ipapi.co fallback)</div></div>
-                    <div class="attribution-item"><strong>Flask Ecosystem</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD-3-Clause / MIT • Flask, Werkzeug, Flask-SQLAlchemy, Flask-Migrate, Flask-Login &amp; Flask-Cors</div></div>
-                    <div class="attribution-item"><strong>SQLAlchemy &amp; Alembic</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License • Database ORM &amp; schema migrations</div></div>
-                    <div class="attribution-item"><strong>Gunicorn &amp; python-dotenv</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause • Production WSGI server &amp; environment configuration</div></div>
-                    <div class="attribution-item"><strong>Requests, urllib3 &amp; PySocks</strong><div style="font-size:0.74rem;color:var(--text-muted);">Apache-2.0 / MIT / BSD • HTTP pooling, streaming &amp; SOCKS5h remote-DNS client</div></div>
-                    <div class="attribution-item"><strong>Paramiko &amp; Cryptography</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL / Apache-2.0 • SSHv2 SFTP protocol &amp; Fernet encryption</div></div>
-                    <div class="attribution-item"><strong>yt-dlp &amp; gallery-dl</strong><div style="font-size:0.74rem;color:var(--text-muted);">Unlicense / GPL-2.0 • Universal media &amp; gallery extractors</div></div>
-                    <div class="attribution-item"><strong>BeautifulSoup4, lxml &amp; defusedxml</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause / PSF-2.0 • HTML parsing &amp; hardened XML container parsing</div></div>
-                    <div class="attribution-item"><strong>py7zr, rarfile, FFmpeg &amp; p7zip</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL / ISC / GPL • Archive extraction &amp; optional media muxing/conversion tools</div></div>
-                    <div class="attribution-item"><strong>Lucide Icons</strong><div style="font-size:0.74rem;color:var(--text-muted);">ISC License • Bundled SVG UI icon shapes</div></div>
-                    <div class="attribution-item"><strong>pytest (Dev)</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License • Automated test suite framework</div></div>
+                    <div class="attribution-item"><strong>The Tor Project, Stem, Onionoo &amp; tor-geoipdb</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD-3-Clause / LGPL-3.0 / GeoIP DB &bull; Anonymizing overlay network, Python controller, relay directory API &amp; local IP-to-country DB</div></div>
+                    <div class="attribution-item"><strong>Flask Ecosystem</strong><div style="font-size:0.74rem;color:var(--text-muted);">BSD-3-Clause / MIT &bull; Flask, Werkzeug, Jinja2, MarkupSafe, Click, itsdangerous, Blinker, Flask-SQLAlchemy, Flask-Migrate, Flask-Login &amp; Flask-Cors</div></div>
+                    <div class="attribution-item"><strong>SQLAlchemy &amp; Alembic</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License &bull; Database ORM &amp; schema migrations</div></div>
+                    <div class="attribution-item"><strong>Gunicorn &amp; python-dotenv</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause &bull; Production WSGI server &amp; environment configuration</div></div>
+                    <div class="attribution-item"><strong>Requests, urllib3 &amp; PySocks</strong><div style="font-size:0.74rem;color:var(--text-muted);">Apache-2.0 / MIT / BSD-3-Clause / MPL-2.0 &bull; HTTP pooling, SOCKS5h remote-DNS client &amp; transitive libs (certifi [MPL-2.0], charset-normalizer, idna)</div></div>
+                    <div class="attribution-item"><strong>Paramiko &amp; Cryptography</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL-2.1 / Apache-2.0 OR BSD-3-Clause &bull; SSHv2 SFTP client, Fernet encryption &amp; transitive libs (bcrypt, PyNaCl [Apache-2.0], cffi [MIT-0])</div></div>
+                    <div class="attribution-item"><strong>yt-dlp &amp; gallery-dl</strong><div style="font-size:0.74rem;color:var(--text-muted);">Unlicense / GPL-2.0-only &bull; Universal media &amp; gallery extractors (incl. default extras: mutagen [GPL-2.0+], pycryptodomex, websockets, brotli)</div></div>
+                    <div class="attribution-item"><strong>BeautifulSoup4, lxml &amp; defusedxml</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT / BSD-3-Clause / PSF-2.0 &bull; HTML parsing &amp; hardened XML container parsing</div></div>
+                    <div class="attribution-item"><strong>py7zr &amp; rarfile</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL-2.1+ / ISC &bull; Python archive extraction libraries</div></div>
+                    <div class="attribution-item"><strong>Natural Earth</strong><div style="font-size:0.74rem;color:var(--text-muted);">Public Domain / CC0 &bull; Bundled 110m Admin-0 world map geometry &amp; country centroids</div></div>
+                    <div class="attribution-item"><strong>Lucide Icons</strong><div style="font-size:0.74rem;color:var(--text-muted);">ISC License &bull; Locally bundled inline SVG UI icon shapes (zero CDN)</div></div>
+                    <div class="attribution-item"><strong>FFmpeg, p7zip &amp; unrar-free</strong><div style="font-size:0.74rem;color:var(--text-muted);">LGPL-2.1+ / GPL-2.0+ &bull; Optional media muxing/conversion &amp; archive tools (non-free unrar optional on bare metal)</div></div>
+                    <div class="attribution-item"><strong>Certbot, Nginx &amp; OpenSSL</strong><div style="font-size:0.74rem;color:var(--text-muted);">Apache-2.0 / BSD-2-Clause &bull; Optional Let&rsquo;s Encrypt TLS certificates &amp; reverse-proxy tooling</div></div>
+                    <div class="attribution-item"><strong>nftables / iptables &amp; systemd</strong><div style="font-size:0.74rem;color:var(--text-muted);">GPL-2.0 / LGPL-2.1+ &bull; Optional Linux service supervision &amp; OS-level egress kill-switch</div></div>
+                    <div class="attribution-item"><strong>Python, Debian, gosu &amp; Docker / Podman</strong><div style="font-size:0.74rem;color:var(--text-muted);">PSF-2.0 / DFSG / Apache-2.0 &bull; Runtime &amp; optional multi-arch container base images (netcat-openbsd [BSD-3-Clause])</div></div>
+                    <div class="attribution-item"><strong>pytest (Dev)</strong><div style="font-size:0.74rem;color:var(--text-muted);">MIT License &bull; Automated test suite framework</div></div>
+                </div>
+            </div>
+            <div class="legal-section-card">
+                <h3><i data-icon="globe" data-size="15"></i> External Network Services &amp; Trademarks</h3>
+                <div class="attribution-grid">
+                    <div class="attribution-item"><strong>Tor Check &amp; IP Echo Services</strong><div style="font-size:0.74rem;color:var(--text-muted);"><span class="mono">check.torproject.org</span>, <span class="mono">api.ipify.org</span> &amp; <span class="mono">ident.me</span> &bull; Live Tor verification &amp; fallback exit IP detection</div></div>
+                    <div class="attribution-item"><strong>Relay &amp; Geolocation APIs</strong><div style="font-size:0.74rem;color:var(--text-muted);">Onionoo, GeoJS (<span class="mono">get.geojs.io</span>) &amp; <span class="mono">ipapi.co</span> &bull; Exit/Guard/Relay metadata &amp; coordinate lookups over Tor</div></div>
+                    <div class="attribution-item"><strong>DuckDuckGo Lite</strong><div style="font-size:0.74rem;color:var(--text-muted);"><span class="mono">lite.duckduckgo.com</span> &bull; Default search engine inside the integrated Tor Browser tab</div></div>
+                    <div class="attribution-item"><strong>GitHub Releases API</strong><div style="font-size:0.74rem;color:var(--text-muted);"><span class="mono">github.com</span> / <span class="mono">api.github.com</span> &bull; Optional Admin-only release update checks routed over Tor</div></div>
                 </div>
                 <p style="margin-top: 10px; font-size: 0.74rem; color: var(--text-muted);">
-                    Ko-fi and Buy Me a Coffee badges and names are trademarks of their respective owners.
+                    No external webfont CDNs are loaded (system UI &amp; monospace font stacks only). Ko-fi, Buy Me a Coffee, GitHub, Chrome, Firefox, and optional user-configured Debrid/cloud/hoster service names (e.g. Real-Debrid, AllDebrid, TorBox, Premiumize.me, Debrid-Link, Nextcloud, Google Drive, Dropbox, OneDrive) are trademarks of their respective owners; TorLoader is not affiliated with or endorsed by them.
                 </p>
             </div>
         </div>
@@ -117,7 +130,7 @@
         <div id="legalPane-license" class="legal-pane" style="display: none;">
             <div class="legal-section-card">
                 <h3>MIT License</h3>
-                <p class="mono" style="font-size: 0.76rem; white-space: pre-line;">Copyright (c) 2026 TorLoader Contributors
+                <p class="mono" style="font-size: 0.76rem; white-space: pre-line;">Copyright (c) 2026 TheyAreMe (TorLoader Contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 

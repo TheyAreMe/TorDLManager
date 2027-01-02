@@ -50,12 +50,12 @@ def test_tor_green_when_verified_over_socks5h_with_stream_isolation(app):
                 sess.close()
 
 
-def test_admin_clearnet_override_sets_amber_and_unprotected_label(app, admin_client):
+def test_admin_clearnet_override_sets_red_and_unprotected_label(app, admin_client):
     resp = admin_client.put("/api/settings/system", json={"tor_admin_clearnet_override": True})
     assert resp.status_code == 200
 
     status_resp = admin_client.post("/api/tor/test").get_json()
-    assert status_resp["tor"]["rag_status"] == "AMBER"
+    assert status_resp["tor"]["rag_status"] == "RED"
     assert status_resp["tor"]["transport_via_tor"] is False
     assert "NOT protected by Tor" in status_resp["tor"]["transport_label"]
 

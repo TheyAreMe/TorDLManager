@@ -35,7 +35,7 @@ from app.services.link_rules_service import (
 )
 from app.services.plugin_manager import plugin_manager
 from app.services.storage_service import check_quota_available, sanitize_filename, sanitize_subfolder
-from app.services.tor_service import TorKillSwitchError, tor_service
+from app.services.tor_service import TorKillSwitchError, is_tor_transport_error, tor_service
 
 MAX_CRAWLER_WORKERS = 6
 SYNC_WAIT_TIMEOUT_SEC = 0.5
@@ -340,6 +340,15 @@ class LinkGrabberService:
         if probe_online:
             try:
                 sess, transport = tor_service.build_http_session(isolation_key=f"lg_u{uid}")
+                tor_service.record_subsystem_event(
+                    "linkgrabber",
+                    ok=True,
+                    via_tor=bool(transport.get("via_tor", True)),
+                    exit_ip=str(transport.get("exit_ip") or ""),
+                    isolation_key=f"lg_u{uid}",
+                    detail="Link probing routed via Tor SOCKS5h." if transport.get("via_tor", True) else "Clearnet Override active.",
+                    mode=("isolated" if transport.get("via_tor", True) else "clearnet_override"),
+                )
                 try:
                     from app.services.tor_browser_service import tor_browser_service
 
@@ -355,6 +364,13 @@ class LinkGrabberService:
             except TorKillSwitchError as exc:
                 killswitch_blocked = True
                 killswitch_msg = str(exc)
+                tor_service.record_subsystem_event(
+                    "linkgrabber",
+                    ok=False,
+                    via_tor=False,
+                    isolation_key=f"lg_u{uid}",
+                    error=killswitch_msg,
+                )
 
         try:
             if not probe_online or killswitch_blocked:
@@ -834,7 +850,27 @@ class LinkGrabberService:
         if not items:
             return {"ok": True, "updated_count": 0}
 
-        sess, transport = tor_service.build_http_session(isolation_key=f"lg_reprobe_u{user.id}")
+        try:
+            sess, transport = tor_service.build_http_session(isolation_key=f"lg_reprobe_u{user.id}")
+            tor_service.record_subsystem_event(
+                "linkgrabber",
+                ok=True,
+                via_tor=bool(transport.get("via_tor", True)),
+                exit_ip=str(transport.get("exit_ip") or ""),
+                isolation_key=f"lg_reprobe_u{user.id}",
+                detail="Re-probe routed via Tor SOCKS5h." if transport.get("via_tor", True) else "Clearnet Override active.",
+                mode=("isolated" if transport.get("via_tor", True) else "clearnet_override"),
+            )
+        except Exception as exc:
+            if is_tor_transport_error(exc):
+                tor_service.record_subsystem_event(
+                    "linkgrabber",
+                    ok=False,
+                    via_tor=False,
+                    isolation_key=f"lg_reprobe_u{user.id}",
+                    error=str(exc),
+                )
+            raise
         try:
             from app.services.tor_browser_service import tor_browser_service
 

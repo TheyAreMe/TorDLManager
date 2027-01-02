@@ -6,8 +6,10 @@ executes live check.torproject.org verification probes, and enforces the Strict 
 """
 import ipaddress
 import socket
+import statistics
 import threading
 import time
+from collections import deque
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -37,6 +39,77 @@ DEFAULT_USER_AGENT = (
 
 class TorKillSwitchError(RuntimeError):
     """Raised when Strict Tor Kill-Switch blocks an outbound transfer because Tor is RED."""
+
+
+SUBSYSTEM_ERROR_DECAY_SECONDS = 600.0  # 10 minutes
+SUBSYSTEM_DEFS: tuple[dict, ...] = (
+    {
+        "id": "browser",
+        "label": "Tor Browser",
+        "iso_pattern": "browser_u<uid>_s<salt>",
+        "isolation_mode": "isolated",
+        "admin_only": False,
+    },
+    {
+        "id": "downloader",
+        "label": "Downloader",
+        "iso_pattern": "u<uid>_pkg<id>",
+        "isolation_mode": "isolated",
+        "admin_only": False,
+    },
+    {
+        "id": "linkgrabber",
+        "label": "LinkGrabber",
+        "iso_pattern": "lg_u<uid>",
+        "isolation_mode": "isolated",
+        "admin_only": False,
+    },
+    {
+        "id": "sftp",
+        "label": "SFTP / FTPS / FTP",
+        "iso_pattern": "tlsftp_g<salt>",
+        "isolation_mode": "isolated",
+        "admin_only": False,
+    },
+    {
+        "id": "proxy_bridge",
+        "label": "Extension Bridge (:9052)",
+        "iso_pattern": "tl_popup_gen<N>_g<salt>",
+        "isolation_mode": "bridge",
+        "admin_only": False,
+    },
+    {
+        "id": "updates",
+        "label": "Update Checker",
+        "iso_pattern": "update_check",
+        "isolation_mode": "isolated",
+        "admin_only": True,
+    },
+)
+SUBSYSTEM_BY_ID: dict[str, dict] = {d["id"]: d for d in SUBSYSTEM_DEFS}
+
+
+def is_tor_transport_error(exc: BaseException | str) -> bool:
+    """
+    Distinguishes real Tor / SOCKS / Kill-Switch failures from ordinary remote HTTP 404/403 errors.
+    """
+    if isinstance(exc, TorKillSwitchError):
+        return True
+    if isinstance(exc, (requests.exceptions.ProxyError, socks.ProxyError)):
+        return True
+    msg = str(exc or "").lower()
+    markers = (
+        "socks",
+        "kill-switch",
+        "killswitch",
+        "cannot connect to proxy",
+        "proxyerror",
+        "tor circuit",
+        "tor network is not verified",
+        "tor is red",
+        "failed to establish a new connection",
+    )
+    return any(m in msg for m in markers)
 
 
 def is_private_lan_host(host: str) -> bool:
@@ -77,9 +150,15 @@ class TorService:
         self._geo_cache: dict[str, dict] = {}
         self._fp_geo_cache: dict[str, dict] = {}
         self._enable_network_geo_in_tests: bool = False
+        self._latency_samples: deque[int] = deque(maxlen=5)
+        self._latency_degraded: bool = False
+        self._last_latency_note: str = ""
+        self._subsystems: dict[str, dict] = {}
 
     def get_tor_settings(self) -> dict:
         ctrl_pw_enc = Setting.get_str("tor_control_password_enc", "")
+        raw_lat = Setting.get_int("tor_high_latency_ms", 8000)
+        high_lat = 0 if raw_lat <= 0 else max(1000, min(60000, raw_lat))
         return {
             "socks_host": Setting.get_str("tor_socks_host", "127.0.0.1").strip() or "127.0.0.1",
             "socks_port": Setting.get_int("tor_socks_port", 9050),
@@ -90,7 +169,350 @@ class TorService:
             "admin_clearnet_override": Setting.get_bool("tor_admin_clearnet_override", False),
             "stream_isolation": Setting.get_bool("tor_stream_isolation", True),
             "auto_rotate_on_ratelimit": Setting.get_bool("tor_auto_rotate_on_ratelimit", True),
+            "high_latency_ms": high_lat,
         }
+
+    def _evaluate_latency_degraded(self, latency_ms: int | None, threshold_ms: int) -> tuple[bool, str]:
+        """
+        Rolling-window hysteresis so single normal Tor exit spikes do NOT spam AMBER:
+        - Enter AMBER only on 2 consecutive probes > threshold OR median(last 3) > threshold.
+        - Exit AMBER -> GREEN once latest probe drops below 0.8 * threshold.
+        - threshold_ms == 0 disables latency-triggered AMBER completely.
+        """
+        with self._lock:
+            if threshold_ms <= 0 or latency_ms is None:
+                self._latency_degraded = False
+                self._last_latency_note = ""
+                return False, ""
+
+            val = int(latency_ms)
+            self._latency_samples.append(val)
+            samples = list(self._latency_samples)
+            clear_band = int(threshold_ms * 0.8)
+
+            if self._latency_degraded:
+                if val < clear_band:
+                    self._latency_degraded = False
+                    self._last_latency_note = ""
+                    return False, ""
+                self._last_latency_note = f"Sustained high relay latency ({val} ms; clears below {clear_band} ms)."
+                return True, self._last_latency_note
+
+            two_consec = len(samples) >= 2 and samples[-1] > threshold_ms and samples[-2] > threshold_ms
+            med3_high = len(samples) >= 3 and statistics.median(samples[-3:]) > threshold_ms
+            if two_consec or med3_high:
+                self._latency_degraded = True
+                med_val = int(statistics.median(samples[-3:])) if len(samples) >= 3 else val
+                self._last_latency_note = (
+                    f"Sustained high relay latency ({val} ms; 3-probe median {med_val} ms > {threshold_ms} ms)."
+                )
+                return True, self._last_latency_note
+
+            if val > threshold_ms:
+                self._last_latency_note = f"Single slow spike ({val} ms; normal for Tor unless sustained > {threshold_ms} ms)."
+                return False, self._last_latency_note
+
+            self._last_latency_note = ""
+            return False, ""
+
+    def record_subsystem_event(
+        self,
+        subsystem: str,
+        ok: bool,
+        via_tor: bool = True,
+        exit_ip: str = "",
+        isolation_key: str = "",
+        latency_ms: int | None = None,
+        error: str = "",
+        detail: str = "",
+        mode: str = "",
+    ) -> None:
+        if subsystem not in SUBSYSTEM_BY_ID:
+            return
+        now_iso = datetime.now(timezone.utc).isoformat()
+        now_mono = time.monotonic()
+        with self._lock:
+            entry = self._subsystems.setdefault(
+                subsystem,
+                {
+                    "consecutive_errors": 0,
+                    "last_ok_at": "",
+                    "last_error_at": "",
+                    "last_error_mono": 0.0,
+                    "last_error": "",
+                    "last_exit_ip": "",
+                    "last_latency_ms": None,
+                    "last_isolation_key": "",
+                    "via_tor": True,
+                    "mode": "",
+                    "detail": "",
+                    "ever_used": False,
+                },
+            )
+            entry["ever_used"] = True
+            if isolation_key:
+                entry["last_isolation_key"] = str(isolation_key)[:64]
+            if exit_ip:
+                entry["last_exit_ip"] = str(exit_ip)[:64]
+            if latency_ms is not None:
+                entry["last_latency_ms"] = int(latency_ms)
+            entry["via_tor"] = bool(via_tor)
+            if mode:
+                entry["mode"] = mode
+            elif ok and not via_tor:
+                entry["mode"] = "clearnet_override"
+            elif ok and via_tor:
+                entry["mode"] = "isolated" if subsystem != "proxy_bridge" else "bridge"
+            elif not entry.get("mode"):
+                entry["mode"] = "isolated" if subsystem != "proxy_bridge" else "bridge"
+
+            if ok:
+                entry["consecutive_errors"] = 0
+                entry["last_ok_at"] = now_iso
+                entry["last_error"] = ""
+                entry["last_error_mono"] = 0.0
+                if detail:
+                    entry["detail"] = str(detail)[:220]
+                elif mode == "direct_lan":
+                    entry["detail"] = "Intentional Direct LAN transfer (non-Tor allowed by policy)."
+                elif via_tor:
+                    entry["detail"] = "Routed via Tor SOCKS5h."
+                else:
+                    entry["detail"] = "Bypassed Tor (Clearnet Override)."
+            else:
+                entry["consecutive_errors"] = int(entry.get("consecutive_errors", 0)) + 1
+                entry["last_error_at"] = now_iso
+                entry["last_error_mono"] = now_mono
+                entry["last_error"] = str(error or "SOCKS routing error")[:240]
+                if detail:
+                    entry["detail"] = str(detail)[:220]
+
+    def get_subsystems_snapshot(self, include_admin: bool = False) -> list[dict]:
+        cfg = self.get_tor_settings()
+        stream_iso = cfg.get("stream_isolation", True)
+        now_mono = time.monotonic()
+
+        bridge_running = None
+        bridge_port = 9052
+        bridge_endpoints: list[str] = []
+        expect_bridge = False
+        if has_app_context():
+            expect_bridge = bool(
+                not current_app.config.get("TESTING")
+                and current_app.config.get("START_BACKGROUND_WORKERS", True)
+            )
+        try:
+            from app.services.tor_proxy_bridge import tor_popup_bridge
+
+            bridge_running = bool(tor_popup_bridge.is_running)
+            bridge_port = int(getattr(tor_popup_bridge, "port", 9052) or 9052)
+            bridge_endpoints = list(getattr(tor_popup_bridge, "bound_endpoints", []) or [])
+        except Exception:
+            bridge_running = False
+
+        out: list[dict] = []
+        with self._lock:
+            snap_map = {k: dict(v) for k, v in self._subsystems.items()}
+
+        for sdef in SUBSYSTEM_DEFS:
+            sid = sdef["id"]
+            if sdef["admin_only"] and not include_admin:
+                continue
+            entry = snap_map.get(sid) or {}
+            ever_used = bool(entry.get("ever_used"))
+            err_mono = float(entry.get("last_error_mono") or 0.0)
+            has_fresh_err = bool(
+                entry.get("consecutive_errors", 0) > 0
+                and err_mono > 0.0
+                and (now_mono - err_mono) < SUBSYSTEM_ERROR_DECAY_SECONDS
+            )
+            mode = entry.get("mode") or (
+                "bridge" if sid == "proxy_bridge" else ("isolated" if stream_iso else "shared")
+            )
+            iso_mode = "bridge" if sid == "proxy_bridge" else ("isolated" if stream_iso else "shared")
+            status = "IDLE"
+            detail = entry.get("detail") or "Not used yet — click Test to verify circuit."
+            last_error = entry.get("last_error", "") if has_fresh_err else ""
+
+            if sid == "proxy_bridge":
+                if expect_bridge and not bridge_running:
+                    status = "RED"
+                    detail = f"Bridge listener on port :{bridge_port} is stopped."
+                    last_error = last_error or detail
+                elif has_fresh_err:
+                    status = "RED"
+                elif bridge_running:
+                    status = "GREEN"
+                    ep_txt = ", ".join(bridge_endpoints[:2]) if bridge_endpoints else f"0.0.0.0:{bridge_port}"
+                    detail = f"Listening (LAN-only) on {ep_txt} → Tor SOCKS5h."
+                else:
+                    status = "IDLE"
+                    detail = f"Bridge standby (port :{bridge_port})."
+            elif cfg["admin_clearnet_override"] and mode != "direct_lan":
+                status = "BYPASSED"
+                detail = "Admin Clearnet Override active — NOT protected by Tor."
+            elif has_fresh_err:
+                status = "RED"
+            elif ever_used and mode == "clearnet_override":
+                status = "BYPASSED"
+                detail = "Public traffic bypassed Tor."
+            elif ever_used and mode == "direct_lan":
+                status = "DIRECT_LAN"
+                detail = entry.get("detail") or "Intentional Direct LAN transfer (allowed by policy)."
+            elif ever_used:
+                status = "GREEN"
+                detail = entry.get("detail") or "Routed via Tor SOCKS5h."
+
+            out.append(
+                {
+                    "id": sid,
+                    "label": sdef["label"],
+                    "admin_only": bool(sdef["admin_only"]),
+                    "status": status,
+                    "via_tor": False if status in ("BYPASSED", "DIRECT_LAN") else (True if status == "GREEN" else bool(entry.get("via_tor", True))),
+                    "isolation_mode": iso_mode,
+                    "iso_pattern": sdef["iso_pattern"],
+                    "last_isolation_key": entry.get("last_isolation_key", ""),
+                    "last_exit_ip": entry.get("last_exit_ip", ""),
+                    "last_latency_ms": entry.get("last_latency_ms"),
+                    "last_ok_at": entry.get("last_ok_at", ""),
+                    "last_error_at": entry.get("last_error_at", "") if has_fresh_err else "",
+                    "last_error": last_error,
+                    "detail": detail,
+                }
+            )
+        return out
+
+    def apply_subsystem_overlay(self, base_status: dict, include_admin: bool = False) -> dict:
+        """
+        Attaches live per-subsystem status and enforces the anonymity-first RAG aggregation:
+        - Non-LAN clearnet bypass on any subsystem -> RED.
+        - Core RED -> RED.
+        - Core GREEN + >=1 subsystem error (within decay window) -> AMBER.
+        - Intentional SFTP DIRECT_LAN or IDLE subsystems -> stay GREEN.
+        """
+        out = dict(base_status)
+        subsystems = self.get_subsystems_snapshot(include_admin=include_admin)
+        out["subsystems"] = subsystems
+        degraded_labels = [s["label"] for s in subsystems if s["status"] == "RED"]
+        bypassed_labels = [s["label"] for s in subsystems if s["status"] == "BYPASSED"]
+        out["degraded_subsystems"] = degraded_labels
+        out["bypassed_subsystems"] = bypassed_labels
+
+        if bypassed_labels and not out.get("admin_clearnet_override"):
+            out["rag_status"] = "RED"
+            out["transport_via_tor"] = False
+            out["transport_label"] = "Non-Tor Traffic Detected"
+            out["message"] = (
+                f"Anonymity warning: {', '.join(bypassed_labels)} routed outside Tor — open Diagnostics."
+            )
+        elif out.get("rag_status") == "GREEN" and degraded_labels:
+            out["rag_status"] = "AMBER"
+            out["message"] = (
+                f"Core Tor active, but {', '.join(degraded_labels)} reported a SOCKS routing issue — open Diagnostics."
+            )
+        return out
+
+    def probe_subsystem(self, subsystem: str, user_id: int | None = None) -> dict:
+        sid = (subsystem or "").strip().lower()
+        if sid not in SUBSYSTEM_BY_ID:
+            raise ValueError(f"Unknown subsystem '{subsystem}'.")
+
+        cfg = self.get_tor_settings()
+        uid = int(user_id) if user_id is not None else 0
+
+        if sid == "proxy_bridge":
+            try:
+                from app.services.tor_proxy_bridge import tor_popup_bridge
+
+                running = bool(tor_popup_bridge.is_running)
+                port = int(getattr(tor_popup_bridge, "port", 9052) or 9052)
+                tcp_ok = running and self._check_tcp_reachable("127.0.0.1", port, timeout=0.6)
+                iso_key = tor_popup_bridge.get_isolation_key()
+                if tcp_ok:
+                    self.record_subsystem_event(
+                        "proxy_bridge",
+                        ok=True,
+                        via_tor=True,
+                        isolation_key=iso_key,
+                        detail=f"LAN proxy bridge reachable on :{port} → Tor SOCKS5h.",
+                        mode="bridge",
+                    )
+                else:
+                    self.record_subsystem_event(
+                        "proxy_bridge",
+                        ok=False,
+                        via_tor=False,
+                        isolation_key=iso_key,
+                        error=f"Extension bridge port :{port} is not listening.",
+                        mode="bridge",
+                    )
+            except Exception as exc:
+                self.record_subsystem_event(
+                    "proxy_bridge",
+                    ok=False,
+                    via_tor=False,
+                    error=str(exc)[:200],
+                    mode="bridge",
+                )
+            snaps = {s["id"]: s for s in self.get_subsystems_snapshot(include_admin=True)}
+            return snaps[sid]
+
+        iso_map = {
+            "browser": f"browser_u{uid}_diag",
+            "downloader": f"u{uid}_pkg_diag",
+            "linkgrabber": f"lg_u{uid}_diag",
+            "sftp": "tlsftp_diag",
+            "updates": "update_check_diag",
+        }
+        iso_key = iso_map[sid]
+
+        if cfg["admin_clearnet_override"]:
+            self.record_subsystem_event(
+                sid,
+                ok=True,
+                via_tor=False,
+                isolation_key=iso_key,
+                detail="Admin Clearnet Override active — bypassing Tor.",
+                mode="clearnet_override",
+            )
+            snaps = {s["id"]: s for s in self.get_subsystems_snapshot(include_admin=True)}
+            return snaps[sid]
+
+        if not self._check_tcp_reachable(cfg["socks_host"], cfg["socks_port"], timeout=1.0):
+            self.record_subsystem_event(
+                sid,
+                ok=False,
+                via_tor=False,
+                isolation_key=iso_key,
+                error=f"Tor SOCKS5h ({cfg['socks_host']}:{cfg['socks_port']}) unreachable.",
+            )
+            snaps = {s["id"]: s for s in self.get_subsystems_snapshot(include_admin=True)}
+            return snaps[sid]
+
+        is_tor, _, outbound_ip, latency_ms, probe_note = self._probe_via_socks(cfg, isolation_key=iso_key)
+        if is_tor:
+            self.record_subsystem_event(
+                sid,
+                ok=True,
+                via_tor=True,
+                exit_ip=outbound_ip,
+                isolation_key=iso_key,
+                latency_ms=latency_ms,
+                detail=probe_note or f"Verified isolated Tor circuit (Exit {outbound_ip}).",
+            )
+        else:
+            self.record_subsystem_event(
+                sid,
+                ok=False,
+                via_tor=False,
+                exit_ip=outbound_ip,
+                isolation_key=iso_key,
+                latency_ms=latency_ms,
+                error=probe_note or "Subsystem circuit could not be verified as Tor.",
+            )
+        snaps = {s["id"]: s for s in self.get_subsystems_snapshot(include_admin=True)}
+        return snaps[sid]
 
     def build_socks5h_url(self, isolation_key: str | None = None, cfg: dict | None = None) -> str:
         cfg = cfg or self.get_tor_settings()
@@ -207,6 +629,19 @@ class TorService:
             }
         return out
 
+    @staticmethod
+    def _resolve_control_host(host: str) -> str:
+        """Pass IP literals straight through; resolve Docker/Podman hostnames (e.g. 'tor') for Stem."""
+        raw = (host or "127.0.0.1").strip() or "127.0.0.1"
+        try:
+            ipaddress.ip_address(raw)
+            return raw
+        except ValueError:
+            try:
+                return socket.gethostbyname(raw)
+            except OSError:
+                return raw
+
     def _query_control_port(self, cfg: dict, exit_ip: str = "", via_tor: bool = True) -> dict:
         meta = {
             "control_reachable": False,
@@ -223,7 +658,9 @@ class TorService:
         }
         ctrl_addr = f"{cfg['control_host']}:{cfg['control_port']}"
         if not self._check_tcp_reachable(cfg["control_host"], cfg["control_port"], timeout=0.8):
-            meta["control_error"] = f"TCP {ctrl_addr} unreachable (enable ControlPort in /etc/tor/torrc)."
+            meta["control_error"] = (
+                f"TCP {ctrl_addr} unreachable (enable ControlPort in /etc/tor/torrc or verify TOR_CONTROL_HOST)."
+            )
             meta["hop_status"] = "ControlPort unreachable — only Exit IP can be geolocated."
             return meta
 
@@ -236,7 +673,8 @@ class TorService:
             return meta
 
         try:
-            with Controller.from_port(address=cfg["control_host"], port=cfg["control_port"]) as ctrl:
+            ctrl_ip = self._resolve_control_host(cfg["control_host"])
+            with Controller.from_port(address=ctrl_ip, port=cfg["control_port"]) as ctrl:
                 if cfg["control_password"]:
                     ctrl.authenticate(password=cfg["control_password"])
                 else:
@@ -408,7 +846,9 @@ class TorService:
             meta["hop_status"] = "ControlPort query failed — Guard/Relay hops unavailable."
         return meta
 
-    def _probe_via_socks(self, cfg: dict) -> tuple[bool, bool, str, int | None, str]:
+    def _probe_via_socks(
+        self, cfg: dict, isolation_key: str | None = None
+    ) -> tuple[bool, bool, str, int | None, str]:
         """
         Executes resilient Tor verification over socks5h:// without concurrent TLS stampedes:
         Returns (is_tor, explicitly_not_tor, outbound_ip, latency_ms, error_or_note).
@@ -416,7 +856,10 @@ class TorService:
         last_err = ""
         # Two attempts against check.torproject.org using distinct stream-isolation circuits
         for attempt_idx in (1, 2):
-            iso_key = "healthprobe" if attempt_idx == 1 else f"healthprobe_r{int(time.monotonic() * 1000) % 99999}"
+            if isolation_key:
+                iso_key = isolation_key if attempt_idx == 1 else f"{isolation_key}_r{attempt_idx}"
+            else:
+                iso_key = "healthprobe" if attempt_idx == 1 else f"healthprobe_r{int(time.monotonic() * 1000) % 99999}"
             proxy_url = self.build_socks5h_url(isolation_key=iso_key, cfg=cfg)
             sess = requests.Session()
             sess.proxies = {"http": proxy_url, "https": proxy_url}
@@ -666,10 +1109,10 @@ class TorService:
             cfg = self.get_tor_settings()
             checked_at = datetime.now(timezone.utc).isoformat()
 
-            # If Admin explicitly turned ON Clearnet Override, traffic bypasses Tor -> AMBER warning!
+            # If Admin explicitly turned ON Clearnet Override, anonymity is NOT given -> RED!
             if cfg["admin_clearnet_override"]:
                 status = {
-                    "rag_status": "AMBER",
+                    "rag_status": "RED",
                     "is_tor": False,
                     "socks_reachable": self._check_tcp_reachable(cfg["socks_host"], cfg["socks_port"], timeout=0.8),
                     "control_reachable": False,
@@ -693,9 +1136,11 @@ class TorService:
                     "strict_killswitch": cfg["strict_killswitch"],
                     "admin_clearnet_override": True,
                     "stream_isolation": cfg["stream_isolation"],
+                    "high_latency_ms": cfg["high_latency_ms"],
+                    "latency_note": "",
                     "transport_via_tor": False,
                     "transport_label": "Traffic is NOT protected by Tor",
-                    "message": "Admin Clearnet Override is ACTIVE — outbound downloads are NOT routed through Tor.",
+                    "message": "RED — Admin Clearnet Override is ACTIVE: outbound traffic is NOT protected by Tor.",
                     "checked_at": checked_at,
                 }
                 self._save_status(status, trigger=trigger, force_audit=(trigger != "auto"))
@@ -786,15 +1231,17 @@ class TorService:
                     if geo_meta.get("country_name"):
                         exit_hop["country_name"] = geo_meta["country_name"]
 
+            latency_note = ""
             if is_tor:
                 self._ever_verified_tor_daemon = True
                 loc_suffix = f" [{geo_meta['location_label']}]" if geo_meta["location_label"] else ""
+                lat_degraded, latency_note = self._evaluate_latency_degraded(latency_ms, cfg["high_latency_ms"])
                 if bootstrap_pct is not None and bootstrap_pct < 100:
                     rag = "AMBER"
                     msg = f"Tor bootstrapping ({bootstrap_pct}%) — circuit active via {outbound_ip}{loc_suffix}."
-                elif latency_ms is not None and latency_ms > 5000:
+                elif lat_degraded:
                     rag = "AMBER"
-                    msg = f"Secured via Tor ({outbound_ip}{loc_suffix}), but relay latency is high ({latency_ms} ms)."
+                    msg = f"Secured via Tor ({outbound_ip}{loc_suffix}). {latency_note}"
                 else:
                     rag = "GREEN"
                     msg = probe_note or f"Secured via Tor network (Exit IP {outbound_ip}{loc_suffix}). Remote DNS (socks5h) verified."
@@ -825,6 +1272,8 @@ class TorService:
                 "exit_asn": geo_meta["asn"],
                 "exit_location_label": geo_meta["location_label"],
                 "latency_ms": latency_ms,
+                "high_latency_ms": cfg["high_latency_ms"],
+                "latency_note": latency_note,
                 "bootstrap_pct": bootstrap_pct if bootstrap_pct is not None else (100 if is_tor else 0),
                 "circuit_count": ctrl_meta["circuit_count"],
                 "circuit_hops": ctrl_meta["circuit_hops"],
@@ -869,6 +1318,9 @@ class TorService:
     def invalidate_cache(self) -> None:
         with self._lock:
             self._last_probe_monotonic = 0.0
+            self._latency_samples.clear()
+            self._latency_degraded = False
+            self._last_latency_note = ""
 
     def probe_unauthenticated_exit_ip(self, isolation_key: str = "__unauthenticated__") -> str:
         """
@@ -928,7 +1380,8 @@ class TorService:
                 from stem import Signal
                 from stem.control import Controller
 
-                with Controller.from_port(address=cfg["control_host"], port=cfg["control_port"]) as ctrl:
+                ctrl_ip = self._resolve_control_host(cfg["control_host"])
+                with Controller.from_port(address=ctrl_ip, port=cfg["control_port"]) as ctrl:
                     if cfg["control_password"]:
                         ctrl.authenticate(password=cfg["control_password"])
                     else:
@@ -1077,22 +1530,68 @@ class TorService:
 
     def open_routed_socket(self, target_host: str, target_port: int, timeout: float = 20.0) -> tuple[socket.socket, dict]:
         """Creates a connected TCP socket either tunnelled over Tor SOCKS5h (rdns=True) or direct LAN."""
-        routing = self.evaluate_remote_transfer_routing(target_host)
+        try:
+            routing = self.evaluate_remote_transfer_routing(target_host)
+        except TorKillSwitchError as exc:
+            self.record_subsystem_event("sftp", ok=False, via_tor=False, error=str(exc))
+            raise
+
         if routing["via_tor"]:
+            iso_user = f"tlsftp_g{self._circuit_salt}"
             sock = socks.socksocket()
             sock.set_proxy(
                 proxy_type=socks.SOCKS5,
                 addr=routing["socks_host"],
                 port=routing["socks_port"],
                 rdns=True,
-                username=f"tlsftp_g{self._circuit_salt}",
+                username=iso_user,
                 password="torloader",
             )
             sock.settimeout(timeout)
-            sock.connect((target_host, int(target_port)))
-            return sock, routing
+            try:
+                sock.connect((target_host, int(target_port)))
+                self.record_subsystem_event(
+                    "sftp",
+                    ok=True,
+                    via_tor=True,
+                    isolation_key=iso_user,
+                    detail=f"Connected to {target_host}:{target_port} via Tor SOCKS5h.",
+                    mode="isolated",
+                )
+                return sock, routing
+            except Exception as exc:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+                if is_tor_transport_error(exc):
+                    self.record_subsystem_event(
+                        "sftp",
+                        ok=False,
+                        via_tor=False,
+                        isolation_key=iso_user,
+                        error=f"SOCKS5h connect error: {exc}",
+                        mode="isolated",
+                    )
+                raise
 
         sock = socket.create_connection((target_host, int(target_port)), timeout=timeout)
+        if routing.get("is_lan"):
+            self.record_subsystem_event(
+                "sftp",
+                ok=True,
+                via_tor=False,
+                detail=f"Intentional Direct LAN connection ({target_host}:{target_port}).",
+                mode="direct_lan",
+            )
+        else:
+            self.record_subsystem_event(
+                "sftp",
+                ok=True,
+                via_tor=False,
+                detail=f"Admin Clearnet Override active ({target_host}:{target_port}).",
+                mode="clearnet_override",
+            )
         return sock, routing
 
 

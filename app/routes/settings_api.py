@@ -155,6 +155,9 @@ def update_system_settings():
                 val = max(0, int(val))
             elif key in ("tor_socks_port", "tor_control_port"):
                 val = max(1, min(65535, int(val)))
+            elif key == "tor_high_latency_ms":
+                iv = max(0, int(val))
+                val = 0 if iv == 0 else max(1000, min(60000, iv))
             Setting.set_val(key, val, value_type=vtype)
             if key.startswith("tor_"):
                 tor_touched = True
@@ -428,7 +431,8 @@ def install_update_now():
         target_tag=target_tag,
         force_interrupt=force_interrupt,
     )
-    return jsonify({"ok": ok, "message": msg, "error": ("" if ok else msg), "install_status": ist}), (202 if ok else 409)
+    http_code = 202 if ok else (400 if "disabled inside" in msg.lower() else 409)
+    return jsonify({"ok": ok, "message": msg, "error": ("" if ok else msg), "install_status": ist}), http_code
 
 
 @settings_api_bp.get("/updates/install-status")

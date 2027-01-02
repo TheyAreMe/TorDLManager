@@ -157,6 +157,36 @@ def test_check_for_updates_graceful_on_killswitch_and_offline(app):
             st2 = svc.check_for_updates(force=True)
         assert st2["latest_version"] == "1.5.0"
         assert Setting.get_str("update_check_last_status") == "unreachable"
+        assert "SOCKSHTTPSConnectionPool" not in Setting.get_str("update_check_last_error")
+
+
+def test_check_for_updates_retries_circuit_and_falls_back_on_timeout(app):
+    svc = UpdateService()
+    with app.app_context():
+        app.config["APP_VERSION"] = "1.4.2"
+        seen_iso = []
+
+        resp_302 = MagicMock()
+        resp_302.status_code = 302
+        resp_302.headers = {"Location": "https://github.com/TheyAreMe/TorDLManager/releases/tag/v1.4.3"}
+
+        def fake_build(isolation_key=None, extra_headers=None):
+            seen_iso.append(isolation_key)
+            s = MagicMock()
+            if len(seen_iso) <= 2:
+                s.get.side_effect = requests.ConnectTimeout("connect timeout=18.0")
+            else:
+                s.get.return_value = resp_302
+            return s, {"via_tor": True, "proxy_url": "socks5h://127.0.0.1:9050"}
+
+        with patch("app.services.update_service.tor_service.build_http_session", side_effect=fake_build):
+            st = svc.check_for_updates(force=True)
+
+        assert len(seen_iso) == 3
+        assert len(set(seen_iso)) == 3  # 3 distinct isolated Tor circuits
+        assert st["status"] == "update_available"
+        assert st["latest_version"] == "1.4.3"
+        assert st["source"] == "github_redirect"
 
 
 def test_rbac_admin_only_and_internal_setting_guard(app, admin_client, alice_client):

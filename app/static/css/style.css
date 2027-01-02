@@ -2040,12 +2040,21 @@ body.browser-view-active .app-footer {
     gap: 6px;
     flex: 1;
     min-width: 0;
-    overflow-x: auto;
 }
 .browser-tab-list {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.browser-tab-list::-webkit-scrollbar {
+    display: none;
+}
+.browser-new-tab-btn {
+    flex-shrink: 0;
 }
 .browser-tab-pill {
     display: inline-flex;
@@ -3167,6 +3176,53 @@ body.browser-view-active .app-footer {
     .browser-tab-bar {
         padding: 6px 8px;
         gap: 6px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .browser-tabs-scroll {
+        width: 100%;
+        flex: 0 0 auto;
+    }
+    .browser-tab-list {
+        flex: 1;
+    }
+    .browser-tab-pill {
+        flex: 0 0 auto;
+        max-width: 175px;
+        min-height: 32px;
+        padding: 5px 8px 5px 10px;
+    }
+    .browser-tab-title {
+        max-width: 120px;
+    }
+    .browser-tab-close {
+        min-width: 22px;
+        min-height: 22px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.95rem;
+    }
+    .browser-new-tab-btn {
+        min-width: 32px;
+        min-height: 32px;
+    }
+    .browser-tab-bar-right {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: nowrap;
+        padding-top: 6px;
+        border-top: 1px solid var(--border-subtle);
+    }
+    .browser-mode-select {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 30px;
+    }
+    .browser-tab-bar-right .btn {
+        flex-shrink: 0;
+        min-height: 30px;
     }
     .browser-toolbar {
         padding: 6px 8px;
@@ -4342,4 +4398,109 @@ input[type="file"].form-input::file-selector-button:hover {
 }
 .footer-update-hint-short {
     display: none;
+}
+
+/* =========================================================================
+   PER-SECTION SOCKS DIAGNOSTICS GRID (TOR MODAL)
+   ========================================================================= */
+.tor-modal-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: -22px;
+    z-index: 6;
+    margin: -22px -24px 14px;
+    padding: 18px 24px 12px;
+    background: var(--bg-modal-card);
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+@media (max-width: 768px) {
+    .tor-modal-hdr {
+        top: -16px;
+        margin: -16px -14px 12px;
+        padding: 14px 14px 10px;
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+    }
+}
+.tor-subsys-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.tor-subsys-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--border-subtle);
+    min-width: 0;
+}
+.tor-subsys-card.is-green { border-color: rgba(16, 185, 129, 0.35); }
+.tor-subsys-card.is-amber { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.06); }
+.tor-subsys-card.is-red { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.06); }
+.tor-subsys-card.is-lan { border-color: rgba(96, 165, 250, 0.42); }
+.tor-subsys-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.tor-subsys-name {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tor-subsys-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+}
+.tor-subsys-detail {
+    font-size: 0.71rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+    word-break: break-word;
+    flex: 1;
+}
+.tor-subsys-err {
+    font-size: 0.71rem;
+    line-height: 1.35;
+    color: var(--accent-red);
+    word-break: break-word;
+    flex: 1;
+}
+.tor-subsys-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-subtle);
+}
+.tor-subsys-ts {
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (max-width: 900px) {
+    .tor-subsys-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 600px) {
+    .tor-subsys-grid {
+        grid-template-columns: 1fr;
+    }
 }

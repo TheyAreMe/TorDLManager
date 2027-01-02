@@ -51,7 +51,7 @@ def _resolve_storage_path(env_var: str, default_rel: str) -> Path:
 
 class Config:
     APP_NAME = "TorLoader"
-    APP_VERSION = "1.4.1"
+    APP_VERSION = "1.4.2"
     BASE_DIR = BASE_DIR
     INSTANCE_DIR = INSTANCE_DIR
 

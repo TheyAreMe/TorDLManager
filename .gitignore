@@ -86,3 +86,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# Local Docker / Podman runtime state & env (optional container deployments)
+docker/.env
+docker/data/
+

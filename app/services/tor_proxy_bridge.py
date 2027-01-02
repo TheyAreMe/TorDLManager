@@ -16,6 +16,7 @@ Why this exists:
 """
 import ipaddress
 import logging
+import os
 import select
 import socket
 import struct
@@ -208,16 +209,33 @@ class TorPopupProxyBridge:
             primary = self._bind_listener(self.bind_host, self.port)
             # Also bind <LAN_IP>:9050 in production (coexists cleanly with Tor on 127.0.0.1:9050)
             # so any older Companion Extension pointing at <server_ip>:9050 works transparently!
-            if self.bind_host == "0.0.0.0" and self.port == BRIDGE_DEFAULT_PORT:
+            # Can be disabled inside Docker/Podman via TOR_BRIDGE_BIND_LAN_9050=false.
+            bind_lan_9050 = os.environ.get("TOR_BRIDGE_BIND_LAN_9050", "true").lower() in ("1", "true", "yes", "on")
+            if bind_lan_9050 and self.bind_host == "0.0.0.0" and self.port == BRIDGE_DEFAULT_PORT:
                 for lan_ip in _discover_local_lan_ips():
                     self._bind_listener(lan_ip, 9050)
 
             if not self._server_socks:
                 self._running = False
                 logger.warning("TorPopupProxyBridge could not bind %s:%s", self.bind_host, self.port)
+                tor_service.record_subsystem_event(
+                    "proxy_bridge",
+                    ok=False,
+                    via_tor=False,
+                    error=f"Could not bind bridge on {self.bind_host}:{self.port}",
+                    mode="bridge",
+                )
                 return False
 
             logger.info("TorPopupProxyBridge active (LAN-only) on %s", ", ".join(self.bound_endpoints))
+            tor_service.record_subsystem_event(
+                "proxy_bridge",
+                ok=True,
+                via_tor=True,
+                isolation_key=self.get_isolation_key(),
+                detail=f"Listening (LAN-only) on {', '.join(self.bound_endpoints[:2])}",
+                mode="bridge",
+            )
             return primary is not None or bool(self._server_socks)
 
     def stop(self) -> None:
@@ -305,6 +323,15 @@ class TorPopupProxyBridge:
                         type(exc).__name__,
                         exc,
                     )
+                    if isinstance(exc, (ConnectionRefusedError, socks.ProxyConnectionError)) or "proxy connection" in str(exc).lower() or "127.0.0.1" in str(exc):
+                        tor_service.record_subsystem_event(
+                            "proxy_bridge",
+                            ok=False,
+                            via_tor=False,
+                            isolation_key=self.get_isolation_key(),
+                            error=f"Upstream Tor SOCKS5 error: {exc}",
+                            mode="bridge",
+                        )
                     # Send proper RFC 1928 Host Unreachable reply so Chromium does NOT mark the proxy bad!
                     try:
                         client_sock.sendall(b"\x05\x04\x00\x01\x00\x00\x00\x00\x00\x00")
